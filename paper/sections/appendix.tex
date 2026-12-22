@@ -1,0 +1,27 @@
+\appendix
+\section{Two-layer QG solver and its verification}
+\label{app:qg}
+The model integrates
+\begin{equation}
+  \partial_t q_i + J(\psi_i,q_i) + U_i\partial_x q_i + Q_{y,i}\,\partial_x\psi_i = -\delta_{i2}\,r_{ek}\nabla^2\psi_2,
+\end{equation}
+with $q_1=\nabla^2\psi_1+F_1(\psi_2-\psi_1)$, $q_2=\nabla^2\psi_2+F_2(\psi_1-\psi_2)$, $F_1=R_d^{-2}(1+\delta)^{-1}$, $F_2=\delta F_1$, $Q_{y,1}=\beta+F_1(U_1-U_2)$ and $Q_{y,2}=\beta-F_2(U_1-U_2)$, as in pyqg \citep{pyqg}.
+Advection is computed pseudo-spectrally in flux form, time stepping is third-order Adams--Bashforth, and small scales are removed by the exponential filter of pyqg (cut-off $0.65\pi/\Delta x$, filter factor 23.6).
+The time step is halved whenever the advective CFL number exceeds 0.3.
+Unit tests check (i) that the PV inversion is exact to $10^{-10}$, (ii) that the total energy $E=\sum_i \frac{H_i}{H}\frac12|\nabla\psi_i|^2+\frac{H_1}{H}\frac{F_1}{2}(\psi_1-\psi_2)^2$ is conserved to $10^{-4}$ over 300 steps without forcing and dissipation, (iii) that the growth rate of a single unstable mode agrees with the eigenvalue of the linearised two-layer problem within 3\%, and (iv) that CPU and GPU runs agree to $10^{-6}$.
+SSH is diagnosed as $\eta=f_0\psi_1/g$.
+
+\section{Observing systems}
+\label{app:obs}
+Random-point masks draw a fixed fraction of grid cells without replacement.
+Track masks consist of two families of parallel lines inclined at $\pm60^\circ$ with a random offset; the cell is observed if its centre lies within half a grid cell of a line.
+The HYCOM constellation uses, for each satellite, the cross-track spacing $S_{eq}\cos\phi_0$ of the full repeat grid (Jason-2: 315\,km, 10 days; Sentinel-3A: 104\,km, 27 days; SARAL: 80\,km, 35 days), a heading $\arcsin(|\cos i|/\cos\phi_0)$ from north for ascending and descending passes, and visits track $j$ on days congruent to $j s+\varphi$ modulo the repeat period, with sub-cycle shifts $s=3,7,11$.
+Gliders follow the shared planner of Sect.~\ref{sec:agent}: 8\,km steps, turns limited to $\pm45^\circ$, a 60\,km look-ahead ray, suppression of already-visited reward over a radius set by the policy, and a 20\,km margin from the domain edge.
+
+\section{Implementation details}
+\label{app:impl}
+All networks are trained in float32 with TF32 matrix products on a single RTX\,4060 laptop GPU (8\,GB).
+The Fourier phases $2\pi\mathbf B\mathbf v$ reach $O(10^2)$\,rad and are always computed in float32, because half precision would quantise them to about 0.25\,rad.
+SIREN uses $\omega_0=30$, the initialisation of \citet{sitzmann2020siren}, Adam with learning rate $10^{-4}$, and an input scaling that makes the standard deviation of the first-layer frequencies equal to $\sigma$, so that its bandwidth is directly comparable with Fourier features.
+OI uses a separable Gaussian covariance with relative noise variance $10^{-2}$ (Phase 2) or $5\times10^{-2}$ (noisy NATL60 data).
+The full pipeline, tests and continuous integration are in the project repository.

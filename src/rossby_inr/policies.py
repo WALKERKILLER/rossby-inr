@@ -40,6 +40,10 @@ def max_variance(f):
 # ---- agent-only arm: generic features (std, grad, gap); no Okubo-Weiss, no Rd ------------
 AGENT_ONLY = {
     "v0": lambda f: (_pos(f["std"]) * _pos(f["gap"]), {}),
+    # r1: v0 starved fronts (gap ~ 0 near tracks), where errors sit -> gradient-led, mild gap bonus
+    "v1": lambda f: (_pos(f["grad"]) * (1 + 0.5 * _pos(f["gap"])), {}),
+    # r2: the gap bonus cost 0.4 points against pure gradient -> drop it, sharpen the focus
+    "v2": lambda f: (_pos(f["grad"]) ** 2, {}),
 }
 
 # ---- human-prior + agent arm: may use ow and rd ------------------------------------------
@@ -47,6 +51,18 @@ HUMAN_AGENT = {
     "v0": lambda f: (
         _pos(f["std"]) * _pos(f["gap"]) * (1 + _pos(np.maximum(f["ow"], 0))),
         {"sep_km": 3 * f["rd"]},
+    ),
+    # r1: same gradient-led structure as agent_only:v1, plus the human priors: both Okubo-Weiss
+    # regimes (fronts W>0 and eddy cores W<0) and gliders spaced one eddy wavelength (2 pi Rd)
+    "v1": lambda f: (
+        _pos(f["grad"]) * (1 + 0.5 * _pos(f["gap"])) * (1 + _pos(np.abs(f["ow"]))),
+        {"sep_km": 2 * np.pi * f["rd"]},
+    ),
+    # r2: wide 2 pi Rd spacing and |W| pulled gliders off the fronts -> back to the prior's
+    # strain-dominated fronts (W > 0) only, gliders two deformation radii apart, no gap term
+    "v2": lambda f: (
+        _pos(f["grad"]) * (1 + _pos(np.maximum(f["ow"], 0))),
+        {"sep_km": 2 * f["rd"]},
     ),
 }
 

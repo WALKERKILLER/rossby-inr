@@ -31,9 +31,11 @@ def gaussian_oi(
         scale[2:] = 1.0 / (Lt if Lt else 1e9)
 
     def cov(a, b):
+        if periodic_box is None:
+            # squared scaled distance via a GEMM (cdist) instead of 3-D broadcasting
+            return torch.exp(-0.5 * torch.cdist(a * scale, b * scale) ** 2)
         d = a[:, None, :] - b[None, :, :]
-        if periodic_box is not None:
-            d[..., :2] = d[..., :2] - periodic_box * torch.round(d[..., :2] / periodic_box)
+        d[..., :2] = d[..., :2] - periodic_box * torch.round(d[..., :2] / periodic_box)
         return torch.exp(-0.5 * ((d * scale) ** 2).sum(-1))
 
     C = cov(xo, xo)

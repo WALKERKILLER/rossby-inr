@@ -39,3 +39,15 @@
 - Held & Larichev 1996；Thompson & Young 2006/2007
 - Ocean Data Challenge 2020a: https://github.com/ocean-data-challenges/2020a_SSH_mapping_NATL60
 - HYCOM GOFS 3.1 expt_53.X: https://tds.hycom.org/thredds/catalogs/GLBv0.08/expt_53.X.html
+
+## 4. 执行期修订（均由 verifier 证据触发，逐条记录于 `logs/human_agent_trace.jsonl`）
+
+| 修订 | 触发证据 | 处理 |
+|---|---|---|
+| σ_t 增加重访截断 | 在 MID 调参区，纯色散 σ_t = σ_x·U_eff ≈ 0.3 cyc/day，NRMSE 0.93；10 天重访无法支撑该频率。 | σ_t = min(σ_x·U_eff, β/Δt_obs)，Δt_obs 同样由观测几何计算，不增加常数。 |
+| 空间律形式由 Phase 1 选择 | QG 扫描显示 σ* 同时随 R_d 与 Δobs 平滑变化（自由幂律指数约 −0.43/−0.54）。 | 候选形式 {min 包络, C/√(R_d·Δobs)} 在族 L 上拟合，按留出族 S 的中位遗憾值选定。仅有 R_d=15 km 的 S 例时 min 略优（2.2% vs 3.2%），Phase 2/3 因此以 min 为主；完整族 S（含 R_d=40 km）后 geo 胜出（中位遗憾 5.3% vs 26.9%，C* 的 CV 约 4%）。报告同时给出两种形式并披露该顺序。 |
+| PG-FF-κ | 静态快照标定的常数在时空稀疏（10 天重访）场景下约高 3 倍（MID 上 FF 最优 σ_x≈7e-4）。 | 零调参 PG-FF 照常报告（三个区域均劣于基线）；另报告 PG-FF-κ：仅在 MID 用与基线相同的 oracle 权限选 1 个总体缩放 κ（min: 0.146，geo: 0.213），其余区域物理输入不变。 |
+| NATL60 上的 OI | 3.6 万个 1 Hz 沿轨点使稠密 OI 无法求解。 | 沿轨相邻 3 点平均为超观测（约 18 km 间距 ≪ L_x=150 km），不跨越轨道段。 |
+| 族 S | R_d=40 km、ξ=3 的 S 例能量高、时间步被 CFL 压到 82 s。 | 两例（R_d=15、40 km）均已完成并纳入留出检验。 |
+| 滑翔机评分 | INR 评分的随机种子噪声（约 ±2%）与策略效应同量级。 | 改为确定性 OI 分析（沿轨超观测 + 滑翔机）评分；INR 仅用于规划特征（4 种子 PG-FF-κ 集成）；先前 2 种子试运行记录移出结果并在 trace 中记录。 |
+| 测试集 | 开发集 4 个时段不足以抑制过拟合。 | 测试前将留出时段扩为 3 个（第 21、52、335 天）；agent-only 在测试集退化（+1.9% → −0.1%），human+agent 为 +0.6%，均在随机路径离散度之内，未达 15% 目标。 |

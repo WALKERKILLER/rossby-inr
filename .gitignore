@@ -19,3 +19,5 @@ paper/*.synctex.gz
 paper/*.toc
 logs/run/
 figures/drawio/_preview*
+results/runs_glider/
+results/*.npy

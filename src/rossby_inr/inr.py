@@ -211,7 +211,8 @@ def fit_ensemble(
     model.eval()
     xe = torch.tensor(np.asarray(x_eval, np.float64) - centre, dtype=torch.float32, device=dev)
     outs = []
+    step = max(2048, 131072 // len(specs))  # bounds eval memory for large ensembles
     with torch.no_grad():
-        for i in range(0, len(xe), 32768):
-            outs.append(model(xe[i : i + 32768]))
+        for i in range(0, len(xe), step):
+            outs.append(model(xe[i : i + step]))
     return torch.cat(outs, dim=1).cpu().numpy() * sd + mu

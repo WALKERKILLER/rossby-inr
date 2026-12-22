@@ -10,15 +10,34 @@ Course project for *AI and Physics* (ocean science track). The research design i
 ## Core idea
 
 The Fourier-feature bandwidth sigma of a coordinate network sets which spatial scales it can
-represent (its NTK bandwidth). Instead of grid-searching sigma per region, we set it from two
-physical lengths that are known *before* seeing the truth:
+represent (its NTK bandwidth). Instead of grid-searching sigma per region, we set it from
+physical lengths and times that are known *before* seeing the truth: the first baroclinic
+deformation radius `Rd`, the observation spacing `Delta_obs`, the revisit interval `Delta_t_obs`
+and the eddy velocity scale `U_eff = sqrt(U_rms^2 + (beta_c Rd^2)^2)`.
+Two candidate forms are implemented in `src/rossby_inr/bandwidth.py`:
 
 ```
-sigma_x = min(alpha / Rd, beta / Delta_obs)      # deformation radius vs. sampling interval
-sigma_t = sigma_x * sqrt(U_rms^2 + (beta_c Rd^2)^2)   # advection / long-Rossby-wave speed
+# pre-registered envelope ("min")
+sigma_x = min(alpha / Rd, beta / Delta_obs)
+sigma_t = min(sigma_x * U_eff, beta / Delta_t_obs)       # dispersion, capped by revisits
+# geometric-mean law ("geo"), selected on held-out QG family S
+sigma_x = C / sqrt(Rd * Delta_obs)
+sigma_t = C / sqrt((Rd / U_eff) * Delta_t_obs)
 ```
 
-`alpha`, `beta` are fitted once on idealised quasi-geostrophic (QG) turbulence and then frozen.
+The constants are fitted once on idealised quasi-geostrophic (QG) turbulence
+(`results/phase1_constants.json`) and then frozen; PG-FF-kappa additionally rescales all of them by
+one factor kappa chosen on the 37N tuning box with the same oracle access as the baselines.
+
+## Main results (details and caveats in the report)
+
+| Question | Outcome |
+|---|---|
+| RQ1 scaling law | Optimal sigma follows both Rd and Delta_obs; geometric-mean constant C* varies by ~4 % (CV) across Rd = 10-40 km; median regret on held-out family S: geo 5 %, min 27 %. |
+| RQ2 double envelope | Present but smooth: the min envelope over-penalises the transition zone. |
+| RQ3 transfer | Zero-tuning PG-FF fails on HYCOM (QG constants are ~3x too high for 10-day revisits). PG-FF-kappa (min) is best at 54N: NRMSE 0.47 vs 0.52 (FF), lambda_x 244 vs 387 km (-37 %). Ablations attribute most of the gain to the revisit-aware temporal bandwidth sigma_t; Rd swaps cost only 3 %/11 %. |
+| NATL60 benchmark | PG-FF-geo-kappa: mu 0.913, lambda_x 1.70 deg, lambda_t 12.5 d, on par with tuned FF/SIREN, below DUACS/4DVarNet. |
+| RQ4 glider OSSE | Human+agent policies reach +0.6 % blind-zone RMSE reduction vs nadir-only on held-out days (agent-only overfits to -0.1 %); all within random-path spread; the 15 % target is not met. |
 
 ## Layout
 
@@ -40,14 +59,28 @@ sigma_t = sigma_x * sqrt(U_rms^2 + (beta_c Rd^2)^2)   # advection / long-Rossby-
 ## Reproduce
 
 ```bash
-uv sync                                  # Python 3.12, CUDA torch if available
-uv run pytest                            # tests
-uv run python scripts/gen_qg.py --family L --nx 512 --L 2e6   # Phase 1 truth (QG)
-uv run python scripts/phase1_scaling.py --family L --n-snap 2 # bandwidth sweeps
-uv run python scripts/analyze_phase1.py                       # scaling law + Fig. 1
-uv run python scripts/fetch_hycom.py                          # Phase 2 data (HYCOM)
-uv run python scripts/phase2_transfer.py --stage tune|transfer|ablate|counterfactual
+uv sync                                                        # Python 3.12, CUDA torch if available
+uv run pytest                                                  # tests
+# Phase 1: QG truth, bandwidth sweeps, scaling law (Fig. 1)
+uv run python scripts/gen_qg.py --family L --nx 512 --L 2e6    # likewise --family S
+FAM=L scripts/queue_phase1.sh 10 15 25 40                      # sweeps (resumable lanes)
+uv run python scripts/analyze_phase1.py                        # constants + Fig. 2
+# Phase 2: HYCOM transfer, ablations, counterfactuals
+uv run python scripts/fetch_hycom.py
+for s in tune calibrate transfer ablate counterfactual; do
+  uv run python scripts/phase2_transfer.py --stage $s
+done
+uv run python scripts/figures_phase2.py                        # Figs. 3-4, Table 1
+# Phase 3: NATL60 OSSE benchmark and glider human-agent loop
+uv run python scripts/phase3_natl60.py
+uv run python scripts/phase3_glider.py --arm baselines --seeds 4          # then agent_only /
+uv run python scripts/phase3_glider.py --arm human_agent --version v2 --seeds 4 --episodes test
+uv run python scripts/figures_phase3.py                        # Fig. 5, Table 2
+uv run python scripts/make_numbers.py                          # paper/generated/numbers.tex
 make -C paper                                                  # report
 ```
+
+Every number quoted in the report is generated from `results/` by `scripts/make_numbers.py`;
+the generated figures and tables are committed so that CI can compile the report without GPUs.
 
 Data are downloaded into `data/raw` (git-ignored); see `docs/data.md` for sources and licences.

@@ -1,0 +1,138 @@
+\section{Results}
+\label{sec:results}
+
+\subsection{A scaling law for the optimal bandwidth (RQ1, RQ2)}
+\label{sec:res-qg}
+\begin{figure*}[t]
+  \centering
+  \includegraphics[width=\textwidth]{../figures/generated/fig1_scaling.pdf}
+  \caption{Phase~1, QG laboratory.
+  (a) NRMSE against bandwidth for 10\% random points in the four family-L cases (median and interquartile range over windows).
+  (b) The same curves against $\sigma R_d$.
+  (c) Oracle optima $\sigma^\star R_d$ against $\Delta_{obs}/R_d$ for every case, sampling (circles: random points, triangles: tracks) and window; the pre-registered double envelope (solid) and the geometric-mean law (dashed) are fitted on family L; crosses are the held-out family S.
+  (d) Median regret, i.e. the NRMSE excess when the bandwidth predicted by each candidate law replaces the oracle optimum.}
+  \label{fig:scaling}
+\end{figure*}
+
+The error curves are broad in $\log\sigma$ but have a clear minimum, and dividing the bandwidth axis by $R_d$ moves the minima of the four cases together (Fig.~\ref{fig:scaling}a,b): smaller deformation radii need larger bandwidths.
+Laws that use only $R_d$ or only $\Delta_{obs}$ leave median regrets of \nRegRdOnly\% and \nRegDobsOnly\% on family L and of \nRegSRdOnly\% and \nRegSDobsOnly\% on the held-out family S (Fig.~\ref{fig:scaling}d): both scales are needed (RQ1).
+The pre-registered double envelope $\min(\alpha/R_d,\beta/\Delta_{obs})$, with $\alpha=\nAlphaMin$ and $\beta=\nBetaMin$, reduces the median regret to \nRegMin\% on family L.
+
+The optima do not, however, switch sharply from a physics-limited to a sampling-limited branch, as the envelope assumes.
+At fixed $R_d$ the optimum keeps shifting with the observation spacing even when $\Delta_{obs}\ll R_d$, and at fixed sampling it keeps shifting with $R_d$ even when $\Delta_{obs}\gg R_d$ (Fig.~\ref{fig:scaling}c).
+A free power law fitted to the \nNcasesL{} family-L optima gives $\sigma^\star\propto R_d^{\nExpRd}\Delta_{obs}^{\nExpDobs}$, close to equal exponents of $-\tfrac12$, which suggests the one-constant law
+\begin{align}
+  \sigma_x^\star&=\frac{C}{\sqrt{R_d\,\Delta_{obs}}},\label{eq:geo}\\
+  \sigma_t^\star&=\frac{C}{\sqrt{(R_d/U_{\rm eff})\,\Delta t_{obs}}},\nonumber
+\end{align}
+in which the resolved wavelength is the geometric mean of the dynamical and the sampling scale (the temporal form follows by replacing $R_d$ by the advective time $R_d/U_{\rm eff}$).
+With $C=\nCgeo$, Eq.~(\ref{eq:geo}) has a log-error of \nRmsGeo{} against \nRmsMin{} for the envelope and \nRmsFree{} for the three-parameter power law, and a median regret of \nRegGeo\% on family L.
+The constant $C^\star=\sigma^\star\sqrt{R_d\Delta_{obs}}$ varies by only \nCvC\% across $R_d$ (coefficient of variation of the per-case medians), which meets the pre-registered collapse criterion of 20\% (RQ2).
+
+On the held-out family S the difference is decisive: the median regret is \nRegSGeo\% for Eq.~(\ref{eq:geo}) and \nRegSMin\% for the envelope (90th percentiles \nRegSPGeo\% and \nRegSPMin\%), so the selection statistic that we had fixed in advance (median regret on family S) selects Eq.~(\ref{eq:geo}).
+The order in which the data arrived matters for what follows, and we state it explicitly.
+The energetic $R_d=40$\,km case of family S took longer to integrate than the rest of the pipeline; on its $R_d=15$\,km half alone the envelope was narrowly ahead (\nRegSFifteenMin\% against \nRegSFifteenGeo\%; on the 40\,km half \nRegSFortyMin\% against \nRegSFortyGeo\%), and Phases~2 and~3 were started with the envelope as the primary rule.
+We therefore evaluate both forms throughout and label them explicitly: PG-FF and PG-FF-$\kappa$ use the envelope, PG-FF-geo and PG-FF-geo-$\kappa$ use Eq.~(\ref{eq:geo}).
+
+\subsection{Transfer across latitude (RQ3)}
+\label{sec:res-transfer}
+\begin{table}[t]
+  \caption{Phase~2: reconstruction of HYCOM SSH from the simulated three-satellite constellation, averaged over 40 days (and three seeds for networks, $\pm$ one standard deviation).
+  Baselines are tuned with oracle access to the 37$^\circ$N box and frozen; PG-FF uses no truth; PG-FF-$\kappa$ rescales its constants by one factor selected on the 37$^\circ$N box.
+  $\lambda_x$: effective resolution (km); $\rho_\zeta$: vorticity correlation; OS: high-$k$ overshoot (dB).
+  Bold: best per box and column.}
+  \label{tab:transfer}
+  \centering\scriptsize
+  \setlength{\tabcolsep}{3pt}
+  \begin{tabular}{llcccc}
+    \tophline
+    Box & Method & NRMSE & $\lambda_x$ & $\rho_\zeta$ & OS \\
+    \middlehline
+    \input{tables/transfer.tex}
+  \end{tabular}
+\end{table}
+
+\begin{figure*}[t]
+  \centering
+  \includegraphics[width=\textwidth]{../figures/generated/fig2_transfer.pdf}
+  \caption{Phase~2, one day of the evaluation window in each box.
+  Columns 1--3: SSH anomaly of the truth (with the tracks of $\pm5$ days), of FF tuned on the 37$^\circ$N box, and of PG-FF-$\kappa$.
+  Columns 4--5: Laplacian of SSH ($\propto$ relative vorticity) of the truth and of PG-FF-$\kappa$, on the same colour scale.
+  Column 6: noise-to-signal ratio of the error spectrum for all methods; the dashed line marks NSR\,=\,0.5, which defines $\lambda_x$, and the dotted line $2\pi R_d$.}
+  \label{fig:transfer}
+\end{figure*}
+
+The physical inputs differ strongly between the boxes: $R_d=\nRdLow$, \nRdMid{} and \nRdHigh\,km, $\Delta_{obs}=\nDobsLow$, \nDobsMid{} and \nDobsHigh\,km, and $U_{rms}=\nUrmsLow$, \nUrmsMid{} and \nUrmsHigh\,km\,day$^{-1}$ from south to north, while the revisit interval is \nDtLow--\nDtHigh{} days everywhere.
+
+\emph{Zero tuning.}
+With the QG constants, both PG-FF and PG-FF-geo are the worst methods in every box (Table~\ref{tab:transfer}): their bandwidths are 2--7 times larger than the optimum found by tuning in the 37$^\circ$N box, and the excess appears as a positive high-$k$ overshoot of up to \nOsHighPg\,dB.
+The constants learned on snapshots do not carry over to space--time mapping with 10-day revisits (Sect.~\ref{sec:discussion}).
+
+\emph{One calibrated factor.}
+After one factor $\kappa=\nKappaMin$ is selected on the 37$^\circ$N box, PG-FF-$\kappa$ reaches NRMSE \nNrMidPgk{} there, close to the tuned baselines (\nNrMidOI--\nNrMidFF), and then transfers better than they do.
+In the subtropical box it improves on FF tuned at 37$^\circ$N by \nGainNrLowFF\% in NRMSE and \nGainLxLowFF\% in $\lambda_x$ and ties with OI.
+In the subpolar box it is the best method: NRMSE \nNrHighPgk{} against \nNrHighOI{} (OI), \nNrHighFF{} (FF) and \nNrHighSiren{} (SIREN), and $\lambda_x=\nLxHighPgk$\,km against \nLxHighOI, \nLxHighFF{} and \nLxHighSiren\,km, i.e. a resolution gain of \nGainLxHighFF\% over the same network with a transferred bandwidth and of \nGainLxHighOI\% over OI.
+Where this gain comes from is not obvious from the table, because the spatial bandwidths of PG-FF-$\kappa$ (\nSxLowPgk, \nSxMidPgk{} and \nSxHighPgk$\times10^{-4}$\,cycles\,km$^{-1}$) bracket the tuned value of $7\times10^{-4}$, while its temporal bandwidth is everywhere about seven times smaller; Sect.~\ref{sec:res-ablation} separates the two.
+The geometric-mean law with its own factor ($\kappa=\nKappaGeo$) behaves like PG-FF-$\kappa$ in the subtropics but transfers less well to the subpolar box (NRMSE \nNrHighPga).
+
+\subsection{Community benchmark (RQ3)}
+\label{sec:res-natl60}
+\begin{table}[t]
+  \caption{2020a SSH-mapping data challenge (NATL60, four nadirs, 22 October--2 December 2012): $\mu$(RMSE), and the smallest resolved wavelength in space $\lambda_x$ ($^\circ$) and time $\lambda_t$ (days).
+  Upper block: this study, with hyper-parameters tuned on the HYCOM 37$^\circ$N box or computed by the bandwidth rules; bold: best of the upper block.
+  $^\dagger$Leaderboard values reported by the challenge organisers with their own implementation of the metrics.}
+  \label{tab:natl60}
+  \centering\scriptsize
+  \begin{tabular}{lccc}
+    \tophline
+    Method & $\mu$(RMSE) & $\lambda_x$ & $\lambda_t$ \\
+    \middlehline
+    \input{tables/natl60.tex}
+  \end{tabular}
+\end{table}
+
+The benchmark region lies in the same dynamical regime as the 37$^\circ$N tuning box, so it tests the absolute level of each method rather than transfer (Table~\ref{tab:natl60}).
+FF with the bandwidth tuned on HYCOM reaches $\mu$(RMSE)$=\nNatMuFF$ and $\lambda_x=\nNatLxFF^\circ$, on par with the operational DUACS product and well above the baseline OI, which confirms that a plain Fourier-feature network is a competitive mapping method once its bandwidth is right \citep{johnson2022neural}.
+The zero-tuning rules are again too wide-band, although PG-FF-geo ($\mu=\nNatMuPgg$) still beats the tuned OI and PG-FF ($\mu=\nNatMuPg$) is slightly below it.
+PG-FF-$\kappa$ improves to $\mu=\nNatMuPgk$ and $\lambda_x=\nNatLxPgk^\circ$, but its temporal cap is too low for the fast Gulf Stream eddies ($\lambda_t=\nNatLtPgk$ days against \nNatLtFF{} for FF), whereas the geometric-mean variant, whose temporal bandwidth grows with $U_{\rm eff}$, matches the tuned FF ($\mu=\nNatMuPga$, $\lambda_x=\nNatLxPga^\circ$, $\lambda_t=\nNatLtPga$ days).
+None of our single-network maps reaches the 4DVarNet or MIOST scores, which use dynamical priors or learned solvers far beyond a bandwidth choice.
+
+\subsection{Which parts of the rule matter (Phase 4)}
+\label{sec:res-ablation}
+\begin{figure}[t]
+  \centering
+  \includegraphics[width=\columnwidth]{../figures/generated/fig3_ablation.pdf}
+  \caption{Ablations and counterfactuals of PG-FF-$\kappa$: relative change of NRMSE and of $\lambda_x$ (positive is worse) when one element of the rule is removed or replaced, per HYCOM box.
+  ``Frozen at MID'' replaces a physical input by its 37$^\circ$N value (no entry for the 37$^\circ$N box itself); the last row reports the worse of the two possible $R_d$ swaps.
+  Colours saturate at $\pm30\%$.}
+  \label{fig:ablation}
+\end{figure}
+
+The ablations (Fig.~\ref{fig:ablation}) attribute most of the transfer gain to the temporal bandwidth.
+Replacing the rule's $\sigma_t$ by the value tuned at 37$^\circ$N costs \nAbNrFixedStHigh\% in NRMSE and \nAbLxFixedStHigh\% in $\lambda_x$ in the subpolar box, and removing the revisit cap costs \nAbNrNoCapHigh\% and \nAbLxNoCapHigh\%.
+The deformation radius matters less but in the predicted direction: giving the subpolar box the $R_d$ of the subtropical box degrades it by \nAbNrSwapLowHigh\% (NRMSE) and \nAbLxSwapLowHigh\% ($\lambda_x$), whereas swaps that leave the rule on its sampling-limited branch change nothing, as they should.
+Freezing the sampling inputs at their 37$^\circ$N values costs \nAbLxSampFrozenHigh\% in $\lambda_x$ in the subpolar box, and the surface-mode radius of \citet{lacasce2020surface} performs like the first-baroclinic radius (within \nAbNrLaCasceLow\%).
+Two modules fail the pre-registered pruning test (a gain of at least 3\%) and are removed: a power-law frequency density instead of a Gaussian one is worse by up to \nAbNrPowerLawHigh\% in NRMSE, and a Laplacian smoothness penalty (weight 0.05, a derivative regulariser in the spirit of \citealp{li2026continuous}) suppresses all resolved scales ($\lambda_x$ worse by more than 300\%).
+The counterfactual test of the plan therefore passes for $R_d$ only where the rule is physics-limited, and the honest summary is that the revisit interval, not the deformation radius, carries most of the benefit in a 10-day-revisit constellation.
+
+\subsection{Human--agent observation design (RQ4)}
+\label{sec:res-glider}
+\begin{figure*}[t]
+  \centering
+  \includegraphics[width=\textwidth]{../figures/generated/fig4_glider.pdf}
+  \caption{Glider OSSE on NATL60.
+  (a) First test deployment: Okubo--Weiss parameter of the pre-deployment PG-FF-$\kappa$ map (red: strain-dominated, blue: vortex cores), blind zone (grey) and the 15-day paths of three gliders for each final strategy (colours as in b).
+  (b) Blind-zone RMSE reduction of the OI analysis on the four development episodes (bars: mean, lines: $\pm$ one standard deviation over episodes and, for random paths, repetitions) and mean over the three held-out test episodes (diamonds).
+  (c) Development rounds of the two agent arms; horizontal lines mark the development scores of the best heuristic and of random paths.}
+  \label{fig:glider}
+\end{figure*}
+
+Three gliders reduce the blind-zone error of the analysis by only a few per cent, because their 15-day paths cover a small fraction of a $1000\times1000$\,km domain already sampled by four altimeters (Fig.~\ref{fig:glider}).
+On the development episodes, random paths gain \nGlRandDev\%, maximum spread \nGlVarDev\% and maximum gradient \nGlGradDev\%.
+The verifier-grounded loop raised both agent arms over three rounds, the agent-only arm from \nGlAgZeroDev\% to \nGlAgTwoDev\%, the best development score of all strategies, and the human+agent arm from \nGlHaZeroDev\% to \nGlHaTwoDev\%.
+The human priors did not help during development: adding the Okubo--Weiss weighting and a separation of one eddy wavelength ($2\pi R_d$) lowered the score relative to the same structure without them, which the trace attributes to gliders being pushed away from the few steep fronts where the removable error sits.
+
+The held-out episodes reverse the ranking.
+The agent-only strategy, which had concentrated all gliders on the steepest gradients of the development maps, gains \nGlAgTwoTest\% on the test episodes (range \nGlMinAgTwoTest{} to \nGlMaxAgTwoTest\%), less than random paths (\nGlRandTest\%, standard deviation \nGlRandTestSd\% over \nGlRandTestN{} paths), whereas the human+agent strategy gains \nGlHaTwoTest\% (range \nGlMinHaTwoTest{} to \nGlMaxHaTwoTest\%).
+All test differences are within the spread of random paths.
+With three gliders, the plan's target of a 15\% blind-zone improvement over random sampling is not met by any strategy, and the four development episodes were not enough to keep the agent from over-fitting them; the loop is auditable, but at this budget it is not yet useful.

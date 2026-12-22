@@ -6,6 +6,7 @@ import json
 from pathlib import Path
 
 import matplotlib.pyplot as plt
+import matplotlib.ticker as mticker
 import numpy as np
 import pandas as pd
 from scipy.optimize import minimize
@@ -49,6 +50,14 @@ MODELS = {
         lambda p, d: np.minimum(p[0] - np.log(d.L_E_km), p[1] - np.log(d.delta_obs_km)),
         [np.log(2.0), np.log(0.3)],
     ),
+    "geometric mean": (
+        lambda p, d: p[0] - 0.5 * (np.log(d.rd_km) + np.log(d.delta_obs_km)),
+        [np.log(0.1)],
+    ),
+    "geometric mean (L_E)": (
+        lambda p, d: p[0] - 0.5 * (np.log(d.L_E_km) + np.log(d.delta_obs_km)),
+        [np.log(0.3)],
+    ),
     "free power law": (
         lambda p, d: p[0] + p[1] * np.log(d.rd_km) + p[2] * np.log(d.delta_obs_km),
         [np.log(0.3), -0.5, -0.5],
@@ -76,9 +85,9 @@ def regret(model, p, d):
     return np.asarray(out)
 
 
-def main():
+def main(out="results/phase1_constants.json", fig=True):
     res = Path("results")
-    df = pd.read_csv(res / "phase1_L_ff.csv")
+    df = pd.concat([pd.read_csv(f) for f in sorted(res.glob("phase1_L_ff*.csv"))])
     opt = df.groupby(KEYS).apply(optimum, include_groups=False).reset_index()
     opt = opt[~opt["edge"]].copy()
     summary = {"n_cases_L": int(len(opt))}
@@ -100,15 +109,26 @@ def main():
             }
         )
     test = None
-    fS = res / "phase1_S_ff.csv"
-    if fS.exists():
-        dS = pd.read_csv(fS)
+    fS = sorted(res.glob("phase1_S_ff*.csv"))
+    if fS:
+        dS = pd.concat([pd.read_csv(f) for f in fS])
         test = dS.groupby(KEYS).apply(optimum, include_groups=False).reset_index()
         test = test[~test["edge"]].copy()
         for row in table:
             rg = regret(row["model"], params[row["model"]], test)
             row["S_median_regret"] = float(np.median(rg))
             row["S_p90_regret"] = float(np.quantile(rg, 0.9))
+            row["S_median_regret_by_rd"] = {
+                str(int(r)): float(np.median(rg[test.rd_km.to_numpy() == r]))
+                for r in sorted(test.rd_km.unique())
+            }
+    # the rule used downstream: the one-length form with the lowest held-out regret
+    key = "S_median_regret" if test is not None else "median_regret"
+    cand = {
+        t["model"]: t[key] for t in table if t["model"] in ("min(Rd, Delta_obs)", "geometric mean")
+    }
+    form = "geo" if cand["geometric mean"] < cand["min(Rd, Delta_obs)"] else "min"
+    C = float(np.exp(params["geometric mean"][0]))
     alpha, beta = np.exp(params["min(Rd, Delta_obs)"])
     alpha_le, beta_le = np.exp(params["min(L_E, Delta_obs)"])
     # scale-collapse diagnostics in the physics-limited regime
@@ -117,9 +137,17 @@ def main():
     phys["a_le"] = np.exp(phys.log_sigma_star) * phys.L_E_km
     med_rd = phys.groupby("rd_km")["a_rd"].median()
     med_le = phys.groupby("rd_km")["a_le"].median()
+    # collapse of the geometric-mean constant C* = sigma* sqrt(L Delta_obs), all sampling regimes
+    opt["c_rd"] = np.exp(opt.log_sigma_star) * np.sqrt(opt.rd_km * opt.delta_obs_km)
+    opt["c_le"] = np.exp(opt.log_sigma_star) * np.sqrt(opt.L_E_km * opt.delta_obs_km)
+    c_rd = opt.groupby("rd_km")["c_rd"].median()
+    c_le = opt.groupby("rd_km")["c_le"].median()
     le_over_rd = opt.groupby("rd_km")["L_E_km"].first() / opt.groupby("rd_km")["rd_km"].first()
     summary.update(
         {
+            "form": form,
+            "form_selected_by": key,
+            "C": C,
             "alpha": float(alpha),
             "beta": float(beta),
             "alpha_LE": float(alpha_le),
@@ -131,15 +159,19 @@ def main():
             "alpha_star_by_rd": {str(k): float(v) for k, v in med_rd.items()},
             "cv_alpha_rd": float(med_rd.std() / med_rd.mean()) if len(med_rd) > 1 else None,
             "cv_alpha_le": float(med_le.std() / med_le.mean()) if len(med_le) > 1 else None,
+            "C_star_by_rd": {str(k): float(v) for k, v in c_rd.items()},
+            "cv_C_rd": float(c_rd.std() / c_rd.mean()) if len(c_rd) > 1 else None,
+            "cv_C_le": float(c_le.std() / c_le.mean()) if len(c_le) > 1 else None,
             "models": table,
         }
     )
-    (res / "phase1_constants.json").write_text(json.dumps(summary, indent=2))
+    Path(out).write_text(json.dumps(summary, indent=2))
     print(json.dumps(summary, indent=2))
-    figure1(df, opt, alpha, beta, table, test)
+    if fig:
+        figure1(df, opt, alpha, beta, C, table, test)
 
 
-def figure1(df, opt, alpha, beta, table, test):
+def figure1(df, opt, alpha, beta, C, table, test):
     P.setup()
     fig, ax = plt.subplots(2, 2, figsize=(P.COL2, 4.6))
     dense = df[(df["mask"] == "rand") & (df["mask_param"] == 0.10)]
@@ -186,6 +218,14 @@ def figure1(df, opt, alpha, beta, table, test):
         label=rf"$\min(\alpha,\beta R_d/\Delta_{{obs}})$: "
         rf"$\alpha={alpha:.2f}$, $\beta={beta:.2f}$",
     )
+    a.plot(
+        xx,
+        C / np.sqrt(xx),
+        color=P.INK,
+        lw=1.2,
+        ls="--",
+        label=rf"$C\,(R_d/\Delta_{{obs}})^{{1/2}}$: $C={C:.3f}$",
+    )
     if test is not None:
         a.scatter(
             test.delta_obs_km / test.rd_km,
@@ -193,7 +233,7 @@ def figure1(df, opt, alpha, beta, table, test):
             s=12,
             marker="x",
             color=P.MUTED,
-            lw=0.6,
+            lw=0.8,
             label="family S (held out)",
         )
     a.set(
@@ -203,7 +243,11 @@ def figure1(df, opt, alpha, beta, table, test):
         ylabel=r"$\sigma^\star R_d$",
         title=r"(c) one law for all $R_d$ and samplings",
     )
-    a.legend(frameon=False, loc="lower left")
+    for axis, ticks in ((a.xaxis, [0.2, 0.5, 1, 2, 5]), (a.yaxis, [0.03, 0.05, 0.1, 0.2])):
+        axis.set_major_locator(mticker.FixedLocator(ticks))
+        axis.set_major_formatter(mticker.FuncFormatter(lambda v, _: f"{v:g}"))
+        axis.set_minor_formatter(mticker.NullFormatter())
+    a.legend(frameon=False, loc="upper right", fontsize=6.5)
     # (d) regret per candidate law
     a = ax[1, 1]
     names = [t["model"] for t in table]
@@ -212,6 +256,8 @@ def figure1(df, opt, alpha, beta, table, test):
         "Delta_obs only": r"$\beta/\Delta_{obs}$",
         "min(Rd, Delta_obs)": r"$\min(\alpha/R_d,\beta/\Delta_{obs})$",
         "min(L_E, Delta_obs)": r"$\min(\alpha'/L_E,\beta/\Delta_{obs})$",
+        "geometric mean": r"$C/\sqrt{R_d\Delta_{obs}}$",
+        "geometric mean (L_E)": r"$C'/\sqrt{L_E\Delta_{obs}}$",
         "free power law": r"$c R_d^{a}\Delta_{obs}^{b}$",
     }
     yv = np.arange(len(names))
@@ -219,7 +265,7 @@ def figure1(df, opt, alpha, beta, table, test):
         yv + 0.18,
         [100 * t["median_regret"] for t in table],
         height=0.34,
-        color=P.TOL_BRIGHT[0],
+        color=P.INK,
         label="family L (fit)",
     )
     if test is not None:
@@ -227,7 +273,7 @@ def figure1(df, opt, alpha, beta, table, test):
             yv - 0.18,
             [100 * t["S_median_regret"] for t in table],
             height=0.34,
-            color=P.TOL_BRIGHT[1],
+            color=P.TOL_BRIGHT[6],
             label="family S (held out)",
         )
     a.set_yticks(yv, [lab[n] for n in names])
@@ -239,4 +285,10 @@ def figure1(df, opt, alpha, beta, table, test):
 
 
 if __name__ == "__main__":
-    main()
+    import argparse
+
+    ap = argparse.ArgumentParser()
+    ap.add_argument("--out", default="results/phase1_constants.json")
+    ap.add_argument("--no-fig", action="store_true")
+    a = ap.parse_args()
+    main(a.out, not a.no_fig)

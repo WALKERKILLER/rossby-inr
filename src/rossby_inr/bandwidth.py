@@ -1,7 +1,12 @@
 """Physics-guided bandwidth rules (the paper's method in a few lines).
 
-sigma_x = min(alpha / L_phys, beta / Delta_obs)       [cycles/km]
-sigma_t = sigma_x * U_eff,  U_eff = sqrt(U_rms^2 + c_R^2),  c_R = beta_cor Rd^2   [cycles/day]
+Pre-registered "min" form (double envelope):
+    sigma_x = min(alpha / L, beta / Delta_obs)                      [cycles/km]
+    sigma_t = min(sigma_x * U_eff, beta / Delta_t_obs)              [cycles/day]
+"geo" form (selected in Phase 1 if it predicts held-out optima better):
+    sigma_x = C / sqrt(L * Delta_obs)
+    sigma_t = C / sqrt((L / U_eff) * Delta_t_obs)
+with U_eff = sqrt(U_rms^2 + c_R^2) and c_R = beta_cor Rd^2.
 """
 
 from __future__ import annotations
@@ -17,6 +22,25 @@ EARTH_M = 6.371e6
 
 def sigma_space(L_phys_km: float, delta_obs_km: float, alpha: float, beta: float) -> float:
     return min(alpha / L_phys_km, beta / delta_obs_km)
+
+
+def bandwidths(
+    consts: dict,
+    L_km: float,
+    dobs_km: float,
+    u_eff_km_day: float,
+    dt_obs_day: float,
+    kappa: float = 1.0,
+    form: str | None = None,
+) -> tuple[float, float]:
+    """(sigma_x, sigma_t) from the Phase-1 constants; ``kappa`` rescales every constant."""
+    form = form or consts.get("form", "min")
+    if form == "geo":
+        c = kappa * consts["C"]
+        return c / math.sqrt(L_km * dobs_km), c / math.sqrt(L_km / u_eff_km_day * dt_obs_day)
+    a, b = kappa * consts["alpha"], kappa * consts["beta"]
+    sx = sigma_space(L_km, dobs_km, a, b)
+    return sx, sigma_time(sx, u_eff_km_day, dt_obs_day, b)
 
 
 def long_rossby_speed_km_day(lat_deg: float, rd_km: float) -> float:
@@ -64,9 +88,10 @@ def revisit_interval(x_obs: np.ndarray, grid_xy: np.ndarray, days, radius_km: fl
     from scipy.spatial import cKDTree
 
     tree = cKDTree(x_obs[:, :2])
+    grid_xy = grid_xy[:: max(1, len(grid_xy) // 2000)]
     near = tree.query_ball_point(grid_xy, r=radius_km)
     gaps = []
-    for idx in near[:: max(1, len(near) // 2000)]:
+    for idx in near:
         if not idx:
             continue
         t = np.sort(x_obs[idx, 2])

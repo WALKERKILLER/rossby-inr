@@ -20,6 +20,8 @@ $R_d$ is the median of the Chelton et al. (\citeyear{chelton1998rossby}) first-b
 The observation spacing is $\Delta_{obs}=2\,\overline{d}$, where $\overline d$ is the mean distance from a map node to the nearest observation within a $\pm5$-day window; for parallel tracks of spacing $S$ this is a Nyquist-like interval.
 $U_{rms}=\sqrt2\,\mathrm{rms}(g f^{-1}\Delta\eta/\Delta s)$ uses same-day along-track pairs 20--40\,km apart, and $c_R=\beta_{cor}R_d^2$.
 The temporal rule is a dispersion relation: a feature of wavenumber $k$ advected at $U$ or propagating at $c_R$ decorrelates at frequency $\omega\approx k\sqrt{U^2+c_R^2}$ (Taylor's frozen-field hypothesis; \citealp{taylor1938spectrum}).
+By symmetry with space, the temporal bandwidth is capped by the revisit interval $\Delta t_{obs}$, defined as twice the mean time from a (node, day) pair to the nearest observation within $\Delta_{obs}/2$; the same $\beta$ is used, so no constant is added.
+This cap was not in the initial plan: it was introduced after the dispersion-only rule failed on the tuning region (Sect.~\ref{sec:agent}) and is reported as such.
 None of these quantities uses the truth.
 
 \subsection{Deterministic verifier}
@@ -31,9 +33,9 @@ On the NATL60 benchmark we additionally compute the data-challenge scores $\mu$(
 We integrate a two-layer QG model on a doubly periodic $\beta$-plane (2000\,km, $512^2$, layer-depth ratio 0.5, linear bottom drag $5.8\times10^{-7}$\,s$^{-1}$) with the same equations, filter and third-order Adams--Bashforth scheme as pyqg \citep{pyqg}; our PyTorch implementation reproduces the analytical baroclinic growth rate within 3\% and conserves energy to $10^{-4}$ in the inviscid limit (unit tests).
 Four cases pair $R_d=\{40,25,15,10\}$\,km with $f_0,\beta$ at latitudes $\{25,35,45,55\}^\circ$\,N.
 Because eddy scale in baroclinic turbulence grows with the criticality $\xi=F_2\Delta U/\beta$ \citep{held1996scaling,thompson2006scaling}, we let $\xi$ rise poleward ($1.5,2.5,4,6$; family L), mimicking the observation that high-latitude eddies are several $R_d$ wide \citep{chelton2011global}.
-A control family S keeps $\xi=3$ and $r_{ek}R_d/U$ fixed, so that its dynamics differ only by $L/R_d$.
+A control family S ($R_d=40$ and 15\,km) keeps $\xi=3$ and $r_{ek}R_d/U$ fixed, so that its dynamics differ from family L in eddy energy and $L_E/R_d$; it is never used for fitting.
 After a 5-year (L) or 3-year (S) spin-up, SSH snapshots 30 days apart are split into independent $1000\times1000$\,km windows ($\Delta x=3.9$\,km).
-Each window is observed with random points (0.5--10\%, Argo-like) or crossing tracks (25--200\,km spacing), and 12 FF networks spanning $\sigma\in[7\times10^{-4},0.06]$\,cycles\,km$^{-1}$ are fitted.
+Each window is observed with random points (0.5--10\%, Argo-like, plus a laboratory-only 25\%) or crossing tracks (25--200\,km spacing), and 14 FF networks spanning $\sigma\in[3\times10^{-4},0.06]$\,cycles\,km$^{-1}$ are fitted jointly as one batched ensemble (1000 Adam iterations).
 The optimum $\sigma^\star$ is located by parabolic interpolation in $\log\sigma$.
 Candidate laws are fitted on family L and judged by their \emph{regret}, the relative NRMSE excess when using the predicted instead of the oracle $\sigma^\star$, on family L and on the held-out family S.
 
@@ -42,13 +44,15 @@ We take daily SSH for 1 January--28 February 2015 from the HYCOM/NCODA 1/12$^\ci
 A three-satellite constellation with Jason-2, Sentinel-3A and SARAL ground-track geometry (cross-track spacing $S_{eq}\cos\phi$, repeat cycles of 10, 27 and 35 days) is simulated without noise.
 Every baseline (OI with Gaussian space--time covariance, FF, SIREN) may tune its hyper-parameters with oracle access to the truth of the Gulf Stream box only; the tuned values are then applied to the other two boxes, which is how a fixed configuration is used in practice.
 PG-FF never sees any truth.
+Because the constants of Eq.~(\ref{eq:rule}) come from static snapshots, we also report PG-FF-$\kappa$, in which all constants are multiplied by a single factor $\kappa$ selected on the Gulf Stream box with the same oracle access as the baselines; the physical inputs of the other boxes are then used unchanged.
+PG-FF-$\kappa$ thus spends one tuned scalar where FF and SIREN spend two and OI spends two.
 Metrics are averaged over the central 40 days and over three seeds.
 
 \paragraph{Phase 3: benchmark and glider OSSE (RQ3, RQ4).}
 We use the 2020a SSH-mapping data challenge \citep{datachallenge2020a}: NATL60 SSH \citep{ajayi2020spatial} in the Gulf Stream region (33--43$^\circ$N, 65--55$^\circ$W) sampled by four nadir altimeters with instrument noise, evaluated on daily 1/20$^\circ$ maps from 22 October to 2 December 2012.
 On the same data, three gliders (0.3\,m\,s$^{-1}$, 15 days, one SSH sample every 4\,km with 1\,cm noise) are added.
 All sampling strategies share one greedy look-ahead path planner and differ only in the reward map it receives (Sect.~\ref{sec:agent}).
-Strategies are developed on four 2013 episodes and evaluated once on the challenge window.
+Strategies are developed on four 2013 episodes (February, April, June and August) and evaluated once on three held-out episodes (the challenge window, late November 2012 and September 2013).
 
 \paragraph{Phase 4: counterfactuals.}
 The $R_d$ of each HYCOM box is swapped for that of the others while everything else is kept; if the gain comes from the physical scale, performance must degrade in the direction predicted by Eq.~(\ref{eq:rule}).

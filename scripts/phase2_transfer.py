@@ -3,6 +3,8 @@
 Protocol: every baseline may tune its hyper-parameters with oracle access to the truth of the
 MID_37N box only; the tuned values are then frozen and applied to LOW_16N and HIGH_54N.
 PG-FF uses alpha, beta locked in Phase 1 (QG) and the atlas Rd of each box, never the truth.
+PG-FF-kappa rescales both constants by one factor calibrated on MID_37N (the same oracle access
+the baselines get) and then transfers the physical scaling unchanged.
 """
 
 from __future__ import annotations
@@ -16,10 +18,9 @@ import numpy as np
 
 from rossby_inr.bandwidth import (
     along_track_urms,
+    bandwidths,
     long_rossby_speed_km_day,
     revisit_interval,
-    sigma_space,
-    sigma_time,
 )
 from rossby_inr.baselines import gaussian_oi
 from rossby_inr.inr import DEFAULT_LR, EncodingSpec, FitConfig, fit_ensemble
@@ -27,6 +28,10 @@ from rossby_inr.sampling import constellation_obs, distance_to_obs
 from rossby_inr.verifier import effective_resolution_stack, verify
 
 REGIONS = ["LOW_16N", "MID_37N", "HIGH_54N"]
+ALT_NAME = {"geo": "geometric-mean law", "min": "min envelope (pre-registered)"}
+# Phase 2 runs the pre-registered envelope as the primary rule and the geometric-mean law as the
+# alternative, explicitly, whatever form the Phase-1 analysis selects (both are reported).
+PRIMARY, ALT = "min", "geo"
 EVAL = slice(9, 49)
 NOISE_M = 0.0
 
@@ -90,7 +95,9 @@ def run_inr(kind, sx, st, x, y, grid, seeds, iters, lap_reg=0.0):
 def main():
     ap = argparse.ArgumentParser()
     ap.add_argument(
-        "--stage", choices=["tune", "transfer", "ablate", "counterfactual"], required=True
+        "--stage",
+        choices=["tune", "calibrate", "transfer", "ablate", "counterfactual"],
+        required=True,
     )
     ap.add_argument("--iters", type=int, default=3000)
     ap.add_argument("--seeds", type=int, default=3)
@@ -98,10 +105,22 @@ def main():
     ap.add_argument("--sx-grid", type=float, nargs="*", default=list(np.geomspace(2e-3, 4e-2, 6)))
     ap.add_argument("--st-grid", type=float, nargs="*", default=[0.01, 0.03, 0.1, 0.3])
     ap.add_argument("--tune-methods", nargs="*", default=["ff", "siren", "oi"])
+    ap.add_argument("--oi-device", default=None)
+    ap.add_argument("--oi-lx", type=float, nargs="*", default=[50.0, 75.0, 100.0, 150.0])
+    ap.add_argument("--oi-lt", type=float, nargs="*", default=[5.0, 10.0, 20.0])
+    ap.add_argument(
+        "--only", nargs="*", default=["oi", "ff", "siren", "pgff", "pgffk", "pgffa", "pgffg"]
+    )
+    ap.add_argument("--calibrate", nargs="*", default=["pgff", "pgff_alt"])
+    ap.add_argument("--kappa-grid", type=float, nargs="*", default=list(np.geomspace(0.1, 1.4, 8)))
     a = ap.parse_args()
-    if a.stage != "tune":
-        consts = json.loads(Path("results/phase1_constants.json").read_text())
-        alpha, beta, scale = consts["alpha"], consts["beta"], consts.get("scale", "rd")
+    cpath = Path("results/phase1_constants.json")
+    needs_rule = a.stage != "tune" and not (
+        a.stage == "transfer" and set(a.only) <= {"oi", "ff", "siren"}
+    )
+    consts = json.loads(cpath.read_text()) if needs_rule else None
+    scale = consts.get("scale", "rd") if consts else "rd"
+    alt = ALT
     out = open(a.out, "a")
     seeds = list(range(a.seeds))
     data = {r: load(r) for r in REGIONS}
@@ -112,33 +131,44 @@ def main():
         out.flush()
         print(json.dumps(rec), flush=True)
 
-    def physics(region, rd_source="rd_chelton_km", rd_override=None):
+    measured = {}
+
+    def physics(
+        region, rd_source="rd_chelton_km", rd_override=None, kappa=1.0, form=None, freeze=None
+    ):
+        """Bandwidths from observation-derived inputs only; ``freeze`` overrides inputs
+        (ablations: hold one physical input at its MID value)."""
         ssh, _, meta = data[region]
-        x, y, masks = obs[region]
+        if region not in measured:  # observation-derived inputs, computed once per region
+            x, y, masks = obs[region]
+            dobs = delta_obs(masks, meta["dx_km"])
+            xc = (np.arange(ssh.shape[1]) + 0.5) * meta["dx_km"]
+            X, Y = np.meshgrid(xc, xc)
+            measured[region] = {
+                "delta_obs_km": dobs,
+                "dt_obs_day": revisit_interval(
+                    x, np.c_[X.ravel(), Y.ravel()], np.arange(EVAL.start, EVAL.stop, 3), dobs / 2
+                ),
+                "urms_km_day": along_track_urms(x[:, 0], x[:, 1], x[:, 2], y, meta["lat0"]),
+            }
         rd = rd_override if rd_override is not None else meta[rd_source]
-        dobs = delta_obs(masks, meta["dx_km"])
-        urms = along_track_urms(x[:, 0], x[:, 1], x[:, 2], y, meta["lat0"])
+        inp = {"rd_km": rd, **measured[region]}
+        inp.update(freeze or {})
+        rd, dobs, dt_obs = inp["rd_km"], inp["delta_obs_km"], inp["dt_obs_day"]
         cr = long_rossby_speed_km_day(meta["lat0"], rd)
         L = rd if scale == "rd" else consts["le_over_rd"] * rd
-        sx = sigma_space(L, dobs, alpha, beta)
-        n = ssh.shape[1]
-        xc = (np.arange(n) + 0.5) * meta["dx_km"]
-        X, Y = np.meshgrid(xc, xc)
-        dt_obs = revisit_interval(
-            x, np.c_[X.ravel(), Y.ravel()], np.arange(EVAL.start, EVAL.stop, 3), dobs / 2
-        )
-        ueff = float(np.hypot(urms, cr))
+        ueff = float(np.hypot(inp["urms_km_day"], cr))
+        form = form or PRIMARY
+        sx, st = bandwidths(consts, L, dobs, ueff, dt_obs, kappa, form)
         return {
-            "rd_km": rd,
-            "delta_obs_km": dobs,
-            "dt_obs_day": dt_obs,
-            "urms_km_day": urms,
+            **inp,
             "cR_km_day": cr,
+            "u_eff_km_day": ueff,
             "sigma_x": sx,
-            "sigma_t": sigma_time(sx, ueff, dt_obs, beta),
+            "sigma_t": st,
             "sigma_t_dispersion_only": sx * ueff,
-            "sigma_x_phys_only": alpha / L,
-            "sigma_x_obs_only": beta / dobs,
+            "kappa": kappa,
+            "form": form,
         }
 
     if a.stage == "tune":
@@ -164,28 +194,45 @@ def main():
                         "wall_s": time.time() - t0,
                     }
                 )
-        for Lx in (50.0, 75.0, 100.0, 150.0) if "oi" in a.tune_methods else ():
-            for Lt in (5.0, 10.0, 20.0):
-                p = gaussian_oi(x, y, grid, Lx=Lx, Lt=Lt, noise=0.01)
+        for Lx in a.oi_lx if "oi" in a.tune_methods else ():
+            for Lt in a.oi_lt:
+                p = gaussian_oi(x, y, grid, Lx=Lx, Lt=Lt, noise=0.01, device=a.oi_device)
                 s = score(ssh, p.reshape(ssh.shape), masks, meta["dx_km"])
                 log({"stage": "tune", "method": "oi", "Lx": Lx, "Lt": Lt, **s})
         return
 
-    tuned = {}
+    if a.stage == "calibrate":
+        # one overall factor on (alpha, beta), oracle-selected on MID like the baselines
+        ssh, _, meta = data["MID_37N"]
+        x, y, masks = obs["MID_37N"]
+        grid = eval_grid(ssh.shape[1], meta["dx_km"], ssh.shape[0])
+        forms = [(m, f) for m, f in (("pgff", PRIMARY), ("pgff_alt", ALT)) if m in a.calibrate]
+        phs = [(m, physics("MID_37N", kappa=k, form=f)) for m, f in forms for k in a.kappa_grid]
+        specs = [EncodingSpec("ff", sigma_x=p["sigma_x"], sigma_t=p["sigma_t"]) for _, p in phs]
+        P = fit_ensemble(specs, x, y, grid, FitConfig(iters=a.iters, lr=DEFAULT_LR["ff"]))
+        for (m, ph), p in zip(phs, P, strict=True):
+            s_ = score(ssh, p.reshape(ssh.shape), masks, meta["dx_km"])
+            log({"stage": "calibrate", "method": m, "kappa": ph["kappa"], **s_, "physics": ph})
+        return
+
+    tuned = {}  # best oracle record per method; calibrate records give kappa per rule form
     for line in Path(a.out).read_text().splitlines():
         r = json.loads(line)
-        if r.get("stage") != "tune":
+        if r.get("stage") not in ("tune", "calibrate"):
             continue
         m = r["method"]
         if m not in tuned or r["nrmse"] < tuned[m]["nrmse"]:
             tuned[m] = r
+    kappa = tuned.get("pgff")
 
     for region in REGIONS:
         ssh, _, meta = data[region]
         x, y, masks = obs[region]
         dx = meta["dx_km"]
         grid = eval_grid(ssh.shape[1], dx, ssh.shape[0])
-        ph = physics(region)
+        # ablations and counterfactuals perturb the calibrated rule when a kappa exists
+        k0 = kappa["kappa"] if (kappa is not None and a.stage != "transfer") else 1.0
+        ph = physics(region, kappa=k0) if consts else None
 
         def inr_eval(name, kind, sx, st, lap=0.0, extra=None):
             t0 = time.time()
@@ -199,7 +246,7 @@ def main():
                 "sigma_t": st,
                 **{k: float(np.mean([s[k] for s in ss])) for k in ss[0]},
                 **{k + "_std": float(np.std([s[k] for s in ss])) for k in ss[0]},
-                "physics": ph,
+                **({"physics": ph} if ph else {}),
                 "wall_s": time.time() - t0,
                 **(extra or {}),
             }
@@ -216,41 +263,92 @@ def main():
                     pred.reshape(ssh.shape)[EVAL].astype(np.float32),
                 )
 
-            t = tuned["oi"]
-            p = gaussian_oi(x, y, grid, Lx=t["Lx"], Lt=t["Lt"], noise=0.01)
-            keep("oi", p)
-            log(
-                {
-                    "stage": "transfer",
-                    "region": region,
-                    "method": "OI (tuned@MID)",
-                    **score(ssh, p.reshape(ssh.shape), masks, dx),
-                    "physics": ph,
-                }
-            )
+            if "oi" in a.only:
+                t = tuned["oi"]
+                p = gaussian_oi(x, y, grid, Lx=t["Lx"], Lt=t["Lt"], noise=0.01, device=a.oi_device)
+                keep("oi", p)
+                log(
+                    {
+                        "stage": "transfer",
+                        "region": region,
+                        "method": "OI (tuned@MID)",
+                        **score(ssh, p.reshape(ssh.shape), masks, dx),
+                    }
+                )
             for kind, name in (("ff", "FF (tuned@MID)"), ("siren", "SIREN (tuned@MID)")):
-                t = tuned[kind]
-                keep(kind, inr_eval(name, kind, t["sigma_x"], t["sigma_t"]).mean(0))
-            keep("pgff", inr_eval("PG-FF (ours)", "ff", ph["sigma_x"], ph["sigma_t"]).mean(0))
+                if kind in a.only:
+                    t = tuned[kind]
+                    keep(kind, inr_eval(name, kind, t["sigma_x"], t["sigma_t"]).mean(0))
+            if "pgff" in a.only:
+                keep("pgff", inr_eval("PG-FF (ours)", "ff", ph["sigma_x"], ph["sigma_t"]).mean(0))
+            if "pgffg" in a.only:  # alternative form, zero tuning
+                pg = physics(region, form=alt)
+                keep(
+                    "pgffg",
+                    inr_eval(
+                        f"PG-FF-{alt} (ours)",
+                        "ff",
+                        pg["sigma_x"],
+                        pg["sigma_t"],
+                        extra={"physics": pg},
+                    ).mean(0),
+                )
+            if "pgff_alt" in tuned and "pgffa" in a.only:  # alternative form, calibrated
+                pa = physics(region, kappa=tuned["pgff_alt"]["kappa"], form=alt)
+                keep(
+                    "pgffa",
+                    inr_eval(
+                        f"PG-FF-{alt}-kappa (calibrated@MID)",
+                        "ff",
+                        pa["sigma_x"],
+                        pa["sigma_t"],
+                        extra={"physics_kappa": pa},
+                    ).mean(0),
+                )
+            if kappa is not None and "pgffk" in a.only:
+                pk = physics(region, kappa=kappa["kappa"])
+                keep(
+                    "pgffk",
+                    inr_eval(
+                        "PG-FF-kappa (calibrated@MID)",
+                        "ff",
+                        pk["sigma_x"],
+                        pk["sigma_t"],
+                        extra={"physics_kappa": pk},
+                    ).mean(0),
+                )
             if region == REGIONS[0]:
                 np.save(run_dir / "phase2_masks_note.npy", np.array([EVAL.start, EVAL.stop]))
         elif a.stage == "ablate":
             t = tuned["ff"]
             sx, st = ph["sigma_x"], ph["sigma_t"]
-            inr_eval(
-                "no Delta_obs cap", "ff", ph["sigma_x_phys_only"], ph["sigma_x_phys_only"] * st / sx
-            )
-            inr_eval(
-                "no Rd (obs cap only)",
-                "ff",
-                ph["sigma_x_obs_only"],
-                ph["sigma_x_obs_only"] * st / sx,
-            )
+            mid = physics("MID_37N")
+            for name, frz in (
+                ("Rd frozen at MID", {"rd_km": mid["rd_km"]}),
+                (
+                    "sampling frozen at MID",
+                    {k: mid[k] for k in ("delta_obs_km", "dt_obs_day", "urms_km_day")},
+                ),
+            ):
+                if region != "MID_37N":
+                    pf = physics(region, kappa=k0, freeze=frz)
+                    inr_eval(
+                        name, "ff", pf["sigma_x"], pf["sigma_t"], extra={"physics_ablated": pf}
+                    )
+            if "pgff_alt" in tuned:
+                pm = physics(region, kappa=tuned["pgff_alt"]["kappa"], form=alt)
+                inr_eval(
+                    ALT_NAME[alt],
+                    "ff",
+                    pm["sigma_x"],
+                    pm["sigma_t"],
+                    extra={"physics_ablated": pm},
+                )
             inr_eval("fixed sigma_t (tuned@MID)", "ff", sx, t["sigma_t"])
-            inr_eval("no revisit cap on sigma_t", "ff", sx, ph["sigma_t_dispersion_only"])
+            inr_eval("sigma_t dispersion only", "ff", sx, ph["sigma_t_dispersion_only"])
             inr_eval("power-law spectrum", "pl", sx, st)
             inr_eval("+ Laplacian loss", "ff", sx, st, lap=0.05)
-            ph2 = physics(region, rd_source="rd_lacasce_km")
+            ph2 = physics(region, rd_source="rd_lacasce_km", kappa=k0)
             inr_eval(
                 "Rd = LaCasce surface mode",
                 "ff",
@@ -263,7 +361,7 @@ def main():
                 if other == region:
                     continue
                 rd_wrong = data[other][2]["rd_chelton_km"]
-                phw = physics(region, rd_override=rd_wrong)
+                phw = physics(region, rd_override=rd_wrong, kappa=k0)
                 inr_eval(
                     f"Rd swapped from {other}",
                     "ff",

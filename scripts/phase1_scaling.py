@@ -24,10 +24,12 @@ from rossby_inr.sampling import (
 )
 from rossby_inr.verifier import verify
 
-SIGMAS = np.geomspace(5e-4, 0.1, 18)  # cycles per km
-MASKS = [("rand", f) for f in (0.005, 0.01, 0.02, 0.05, 0.10)] + [
-    ("track", s) for s in (25.0, 50.0, 100.0, 200.0)
-]
+SIGMAS = np.geomspace(3e-4, 0.06, 14)  # cycles per km
+MASKS = (
+    [("rand", f) for f in (0.005, 0.01, 0.02, 0.05, 0.10)]
+    + [("track", s) for s in (25.0, 50.0, 100.0, 200.0)]
+    + [("rand", 0.25)]  # laboratory-only density, to reach the physics-limited branch
+)
 WIN = 256
 
 
@@ -51,9 +53,9 @@ def main():
     ap = argparse.ArgumentParser()
     ap.add_argument("--family", default="L")
     ap.add_argument("--rd", type=int, nargs="*", default=[40, 25, 15, 10])
-    ap.add_argument("--n-snap", type=int, default=2, help="snapshots used (x4 quadrants)")
+    ap.add_argument("--n-snap", type=int, default=1, help="snapshots used (x4 quadrants)")
     ap.add_argument("--masks", default="all", help="all | comma list of indices into MASKS")
-    ap.add_argument("--iters", type=int, default=1500)
+    ap.add_argument("--iters", type=int, default=1000)
     ap.add_argument("--kind", default="ff", choices=["ff", "pl", "siren"])
     ap.add_argument("--out", default=None)
     a = ap.parse_args()
@@ -78,6 +80,11 @@ def main():
         "blind_ratio",
     ]
     new = not out.exists()
+    done = set()
+    if not new:  # resume: skip (rd, sample, mask) groups already written
+        with open(out) as f:
+            for r in csv.DictReader(f):
+                done.add((int(r["rd_km"]), int(r["sample"]), r["mask"], float(r["mask_param"])))
     fh = open(out, "a", newline="")
     w = csv.DictWriter(fh, fieldnames=fields)
     if new:
@@ -90,7 +97,10 @@ def main():
         xy = grid_coords(WIN, WIN, dx).reshape(-1, 2)
         for sid, field in windows(d["ssh"], a.n_snap):
             f = (field - field.mean()) / field.std()
-            for mi, (kind, val) in enumerate(masks):
+            for kind, val in masks:
+                mi = MASKS.index((kind, val))  # global index keeps seeds stable across subsets
+                if (rd, sid, kind, float(val)) in done:
+                    continue
                 rng = np.random.default_rng(10_000 * rd + 100 * sid + mi)
                 mask = make_mask(kind, val, rng, dx)
                 dgap = distance_to_obs(mask, dx)

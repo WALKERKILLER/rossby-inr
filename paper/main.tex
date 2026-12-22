@@ -1,5 +1,7 @@
 \documentclass[os]{copernicus}
 
+\input{generated/numbers}
+
 \begin{document}
 
 \title{Scaling bandwidth by physics: Rossby-radius-constrained implicit neural representations for sparse ocean reconstruction}
@@ -15,14 +17,27 @@
 \maketitle
 
 \begin{abstract}
-Work in progress.
+Implicit neural representations (INRs) with Fourier-feature encodings map sea surface height (SSH) from sparse altimetry without a mesh, but their bandwidth $\sigma$, which decides which scales the map may contain, is tuned region by region.
+We test whether $\sigma$ can instead be computed from quantities known before any truth is seen: the first-baroclinic deformation radius $R_d$ and the spacing $\Delta_{obs}$ and revisit interval of the observations.
+In a two-layer quasi-geostrophic laboratory with $R_d=10$--40\,km and \nNcasesL{} sampling cases, the optimal bandwidth depends on both lengths at once: the pre-registered double envelope $\min(\alpha/R_d,\beta/\Delta_{obs})$ is outperformed by the one-constant law $\sigma^\star=C/\sqrt{R_d\Delta_{obs}}$, whose constant varies by \nCvC\% across $R_d$ and which predicts the optima of a held-out flow family with a median regret of \nRegSGeo\% (envelope: \nRegSMin\%).
+Constants learned on snapshots are too large for space--time mapping with 10-day revisits.
+After one scalar factor is calibrated on a single HYCOM box, however, the rule transfers across latitude better than hyper-parameters tuned in that box: in a subpolar box it improves the effective resolution of the same network by \nGainLxHighFF\% and of optimal interpolation by \nGainLxHighOI\%, and in a subtropical box it ties with optimal interpolation.
+Ablations attribute most of this gain to the temporal bandwidth set by the revisit interval; replacing $R_d$ by that of another box degrades the map in the predicted direction, by up to \nAbLxSwapLowHigh\% in resolution.
+On the 2020a SSH-mapping data challenge the calibrated geometric law reaches $\mu(\mathrm{RMSE})=\nNatMuPga$, on par with the operational DUACS product.
+A verifier-grounded loop between written physical priors and a language-model agent, used to design glider sampling, raised its development score but over-fitted four development episodes; with three gliders no strategy beat random paths on held-out episodes.
+Code, tests, figure scripts and the complete human--agent decision trace are released with the paper.
 \end{abstract}
 
-\introduction
-Draft in preparation.
+\input{sections/intro}
+\input{sections/methods}
+\input{sections/agent}
+\input{sections/results}
+\input{sections/discussion}
+\input{sections/conclusions}
 
-\conclusions
-Draft in preparation.
+\input{sections/backmatter}
+
+\input{sections/appendix}
 
 \bibliographystyle{copernicus}
 \bibliography{refs}

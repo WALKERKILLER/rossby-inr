@@ -12,7 +12,12 @@ from pathlib import Path
 
 import numpy as np
 
-from rossby_inr.bandwidth import along_track_urms, long_rossby_speed_km_day, sigma_space
+from rossby_inr.bandwidth import (
+    along_track_urms,
+    bandwidths,
+    long_rossby_speed_km_day,
+    revisit_interval,
+)
 from rossby_inr.baselines import gaussian_oi
 from rossby_inr.inr import DEFAULT_LR, EncodingSpec, FitConfig, fit_ensemble
 from rossby_inr.natl60 import (
@@ -29,43 +34,64 @@ from rossby_inr.rd import load_chelton
 from rossby_inr.verifier import data_challenge_scores
 
 OUT = Path("results/phase3_natl60.jsonl")
-LEADERBOARD = {  # from the challenge README (their implementation of the metrics)
-    "baseline OI 4 nadirs": (0.83, 2.25),
-    "DUACS 4 nadirs": (0.92, 1.42),
-    "MIOST 4 nadirs": (0.93, 1.35),
-    "4DVarNet v2022 4 nadirs": (0.94, 0.83),
+LEADERBOARD = {  # mu(RMSE), lambda_x (deg), lambda_t (days) from the challenge README
+    "baseline OI 4 nadirs": (0.83, 2.25, 15.67),
+    "DUACS 4 nadirs": (0.92, 1.42, 12.13),
+    "MIOST 4 nadirs": (0.93, 1.35, 10.41),
+    "4DVarNet v2022 4 nadirs": (0.94, 0.83, 8.03),
 }
 
 
-def physics(xobs, yobs, grid_xy, days):
+def physics(xobs, yobs, grid_xy, days, kappa=1.0, form=None):
     consts = json.loads(Path("results/phase1_constants.json").read_text())
     rd = load_chelton("data/raw/rd/chelton_rd.txt").box_median(LAT0, LON0, 500.0)
     dobs = delta_obs_points(xobs, grid_xy, days)
     urms = along_track_urms(xobs[:, 0], xobs[:, 1], np.floor(xobs[:, 2]), yobs, LAT0)
     cr = long_rossby_speed_km_day(LAT0, rd)
-    sx = sigma_space(rd, dobs, consts["alpha"], consts["beta"])
+    dt_obs = revisit_interval(xobs, grid_xy, days, dobs / 2)
+    form = form or "min"  # the pre-registered envelope is the primary rule (see phase2_transfer)
+    sx, st = bandwidths(consts, rd, dobs, float(np.hypot(urms, cr)), dt_obs, kappa, form)
     return {
         "rd_km": rd,
         "delta_obs_km": dobs,
+        "dt_obs_day": dt_obs,
         "urms_km_day": urms,
         "cR_km_day": cr,
         "sigma_x": sx,
-        "sigma_t": sx * float(np.hypot(urms, cr)),
+        "sigma_t": st,
+        "form": form,
+        "kappa": kappa,
     }
+
+
+def superobs(xobs, yobs, k=3, max_jump_km=20.0):
+    """Average k consecutive along-track samples (never across passes) for dense OI.
+
+    The 1-Hz samples are ~6 km apart, far below the tuned OI scale (150 km), so
+    k-point super-observations lose no resolvable signal and keep the noise averaging.
+    """
+    o = np.argsort(xobs[:, 2], kind="stable")
+    x, y = xobs[o], yobs[o]
+    jump = np.r_[True, np.hypot(*np.diff(x[:, :2], axis=0).T) > max_jump_km]
+    seg = np.cumsum(jump)
+    pos = np.arange(len(x)) - np.flatnonzero(jump)[seg - 1]
+    grp = np.unique(seg * 10**6 + pos // k, return_inverse=True)[1]
+    n = np.bincount(grp)
+    xs = np.stack([np.bincount(grp, x[:, j]) / n for j in range(x.shape[1])], 1)
+    return xs, np.bincount(grp, y) / n
 
 
 def tuned():
     best = {}
     for line in Path("results/phase2.jsonl").read_text().splitlines():
         r = json.loads(line)
-        if r.get("stage") == "tune" and (
-            r["method"] not in best or r["nrmse"] < best[r["method"]]["nrmse"]
-        ):
-            best[r["method"]] = r
+        m = r.get("method") if r.get("stage") in ("tune", "calibrate") else None
+        if m and (m not in best or r["nrmse"] < best[m]["nrmse"]):
+            best[m] = r
     return best
 
 
-def main(iters=3000, seeds=3):
+def main(iters=3000, seeds=3, only=("oi", "ff", "siren", "pgff", "pgffk"), oi_device=None):
     ref, day, lon, lat = load_ref()
     ev = (day >= EVAL_DAYS[0]) & (day < EVAL_DAYS[1])
     days = day[ev]
@@ -74,8 +100,11 @@ def main(iters=3000, seeds=3):
     grid = eval_coords(lon, lat, days)
     LON, LAT = np.meshgrid(lon, lat)
     gx, gy = to_km(LON, LAT)
-    ph = physics(xobs, yobs, np.c_[gx.ravel(), gy.ravel()], days)
     tb = tuned()
+    rule = {"pgff", "pgffk", "pgffa", "pgffg"} & set(only)
+    gxy = np.c_[gx.ravel(), gy.ravel()]
+    ph = physics(xobs, yobs, gxy, days) if rule else None
+    phk = physics(xobs, yobs, gxy, days, kappa=tb["pgff"]["kappa"]) if rule else None
     fh = open(OUT, "a")
 
     def log(rec):
@@ -84,24 +113,40 @@ def main(iters=3000, seeds=3):
         print(json.dumps(rec), flush=True)
 
     shape = truth.shape
-    t = tb["oi"]
-    t0 = time.time()
-    p = gaussian_oi(xobs, yobs, grid, Lx=t["Lx"], Lt=t["Lt"], noise=0.05)
-    log(
-        {
-            "method": "OI (tuned@MID)",
-            **data_challenge_scores(truth, p.reshape(shape), 0.05),
-            "wall_s": time.time() - t0,
-            "n_obs": len(yobs),
-            "physics": ph,
-        }
-    )
-    runs = [
-        ("FF (tuned@MID)", "ff", tb["ff"]["sigma_x"], tb["ff"]["sigma_t"]),
-        ("SIREN (tuned@MID)", "siren", tb["siren"]["sigma_x"], tb["siren"]["sigma_t"]),
-        ("PG-FF (ours)", "ff", ph["sigma_x"], ph["sigma_t"]),
-    ]
-    for name, kind, sx, st in runs:
+    if "oi" in only:
+        t = tb["oi"]
+        t0 = time.time()
+        xs, ys = superobs(xobs, yobs)
+        p = gaussian_oi(xs, ys, grid, Lx=t["Lx"], Lt=t["Lt"], noise=0.05, device=oi_device)
+        np.save("results/natl60_oi.npy", p.reshape(shape).astype(np.float32))
+        log(
+            {
+                "method": "OI (tuned@MID)",
+                **data_challenge_scores(truth, p.reshape(shape), 0.05),
+                "wall_s": time.time() - t0,
+                "n_obs": len(yobs),
+                "n_superobs": len(ys),
+            }
+        )
+    runs = []
+    for key, kind in (("ff", "ff"), ("siren", "siren")):
+        if key in only:
+            name = f"{key.upper()} (tuned@MID)"
+            runs.append((name, kind, tb[key]["sigma_x"], tb[key]["sigma_t"], None))
+    if "pgff" in only:
+        runs.append(("PG-FF (ours)", "ff", ph["sigma_x"], ph["sigma_t"], ph))
+    if "pgffk" in only:
+        runs.append(("PG-FF-kappa (calibrated@MID)", "ff", phk["sigma_x"], phk["sigma_t"], phk))
+    alt = "geo"
+    if "pgffg" in only:
+        phg = physics(xobs, yobs, gxy, days, form=alt)
+        runs.append((f"PG-FF-{alt} (ours)", "ff", phg["sigma_x"], phg["sigma_t"], phg))
+    if "pgffa" in only:
+        pha = physics(xobs, yobs, gxy, days, tb["pgff_alt"]["kappa"], alt)
+        runs.append(
+            (f"PG-FF-{alt}-kappa (calibrated@MID)", "ff", pha["sigma_x"], pha["sigma_t"], pha)
+        )
+    for name, kind, sx, st, phys in runs:
         t0 = time.time()
         specs = [EncodingSpec(kind, sigma_x=sx, sigma_t=st, seed=s) for s in range(seeds)]
         P = fit_ensemble(specs, xobs, yobs, grid, FitConfig(iters=iters, lr=DEFAULT_LR[kind]))
@@ -113,14 +158,35 @@ def main(iters=3000, seeds=3):
             **{k: float(np.mean([s[k] for s in sc])) for k in sc[0]},
             **{k + "_std": float(np.std([s[k] for s in sc])) for k in sc[0]},
             "wall_s": time.time() - t0,
+            **({"physics": phys} if phys else {}),
         }
         log(rec)
-        if name.startswith("PG-FF"):
+        if name.startswith("PG-FF-kappa"):
             np.save("results/natl60_pgff_mean.npy", P.mean(0).reshape(shape).astype(np.float32))
-    for k, (mu, lx) in LEADERBOARD.items():
-        log({"method": k + " [leaderboard]", "mu_rmse": mu, "lambda_x_deg": lx})
+    if "leaderboard" in only:
+        for k, (mu, lx, lt) in LEADERBOARD.items():
+            log(
+                {
+                    "method": k + " [leaderboard]",
+                    "mu_rmse": mu,
+                    "lambda_x_deg": lx,
+                    "lambda_t_days": lt,
+                }
+            )
     fh.close()
 
 
 if __name__ == "__main__":
-    main()
+    import argparse
+
+    ap = argparse.ArgumentParser()
+    ap.add_argument("--iters", type=int, default=3000)
+    ap.add_argument("--seeds", type=int, default=3)
+    ap.add_argument(
+        "--only",
+        nargs="*",
+        default=["oi", "ff", "siren", "pgff", "pgffk", "pgffa", "pgffg", "leaderboard"],
+    )
+    ap.add_argument("--oi-device", default=None)
+    a = ap.parse_args()
+    main(a.iters, a.seeds, tuple(a.only), a.oi_device)

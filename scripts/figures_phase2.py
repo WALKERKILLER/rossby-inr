@@ -26,7 +26,9 @@ METHODS = [
     ("ff", "FF", "FF (tuned@MID)"),
     ("siren", "SIREN", "SIREN (tuned@MID)"),
     ("pgff", "PG-FF", "PG-FF (ours)"),
+    ("pgffk", "PG-FF-$\\kappa$", "PG-FF-kappa (calibrated@MID)"),
 ]
+BEST = "pgffk"  # shown in the maps; ablations perturb this calibrated rule
 
 
 def records(stage):
@@ -40,7 +42,7 @@ def records(stage):
 
 def figure2(day=20):
     P.setup()
-    fig = plt.figure(figsize=(P.COL2, 6.3))
+    fig = plt.figure(figsize=(P.COL2, 4.5))
     gs = fig.add_gridspec(3, 6, width_ratios=[1, 1, 1, 1, 1, 1.25], wspace=0.08, hspace=0.12)
     for i, reg in enumerate(REGIONS):
         ssh, xc, meta = load(reg)
@@ -56,11 +58,11 @@ def figure2(day=20):
         panels = [
             (tr - tr.mean(), "Truth $\\eta$", P.DIVERGING, vmax),
             (pr["ff"] - tr.mean(), "FF (tuned@MID)", P.DIVERGING, vmax),
-            (pr["pgff"] - tr.mean(), "PG-FF (ours)", P.DIVERGING, vmax),
+            (pr[BEST] - tr.mean(), "PG-FF-$\\kappa$", P.DIVERGING, vmax),
             (zt, "Truth $\\nabla^2\\eta$", P.DIVERGING, zmax),
             (
-                laplacian(pr["pgff"], dx, periodic=False),
-                "PG-FF $\\nabla^2\\eta$",
+                laplacian(pr[BEST], dx, periodic=False),
+                "PG-FF-$\\kappa$ $\\nabla^2\\eta$",
                 P.DIVERGING,
                 zmax,
             ),
@@ -76,6 +78,10 @@ def figure2(day=20):
                 ax.set_yticklabels([])
             if i == 0:
                 ax.set_title(title)
+            ax.set_xticks([0, 400, 800])
+            ax.set_yticks([0, 400, 800])
+            if j:
+                ax.set_yticklabels([])
             if i < 2:
                 ax.set_xticklabels([])
             else:
@@ -94,6 +100,7 @@ def figure2(day=20):
         ax.axhline(0.5, color=P.MUTED, lw=0.6, ls="--")
         ax.axvline(meta["rd_chelton_km"] * 2 * np.pi, color=P.MUTED, lw=0.6, ls=":")
         ax.set(xscale="log", yscale="log", ylim=(1e-2, 3))
+        ax.set_box_aspect(1)
         ax.yaxis.tick_right()
         ax.yaxis.set_label_position("right")
         ax.set_ylabel("NSR")
@@ -109,32 +116,54 @@ def figure2(day=20):
 
 def table_transfer():
     rows = records("transfer")
+    meth = METHODS + [
+        ("pgffg", "PG-FF-geo", "PG-FF-geo (ours)"),
+        ("pgffa", "PG-FF-geo-$\\kappa$", "PG-FF-geo-kappa (calibrated@MID)"),
+    ]
     lines = []
     for reg in REGIONS:
-        for _, lab, name in METHODS:
-            r = next(x for x in rows if x["region"] == reg and x["method"] == name)
+        rr = [next(x for x in rows if x["region"] == reg and x["method"] == n) for *_, n in meth]
+        best = {  # best value per column within the region
+            "nrmse": min(r["nrmse"] for r in rr),
+            "eff_res_km": min(r["eff_res_km"] for r in rr),
+            "vorticity_corr": max(r["vorticity_corr"] for r in rr),
+        }
+        for (_, lab, _), r in zip(meth, rr, strict=True):
             sd = r.get("nrmse_std")
-            nr = f"{r['nrmse']:.3f}" + (f"$\\pm${sd:.3f}" if sd else "")
-            bold = lab == "PG-FF"
-            cells = [
-                nr,
-                f"{r['eff_res_km']:.0f}",
-                f"{r['vorticity_corr']:.2f}",
-                f"{r['high_k_tail_overshoot_db']:+.1f}",
-            ]
-            if bold:
-                cells = [f"\\textbf{{{c}}}" for c in cells]
-            lines.append(
-                f"{NAMES[reg] if lab == 'OI' else ''} & {lab} & " + " & ".join(cells) + r" \\"
-            )
-        lines.append(r"\midrule" if reg != REGIONS[-1] else "")
+            cells = []
+            for k, txt in (
+                ("nrmse", f"{r['nrmse']:.3f}"),
+                ("eff_res_km", f"{r['eff_res_km']:.0f}"),
+                ("vorticity_corr", f"{r['vorticity_corr']:.2f}"),
+            ):
+                cells.append(f"\\textbf{{{txt}}}" if np.isclose(r[k], best[k]) else txt)
+            cells[0] += f"$\\pm${sd:.3f}" if sd else ""
+            cells.append(f"{r['high_k_tail_overshoot_db']:+.0f}")
+            first = NAMES[reg] if lab == "OI" else ""
+            lines.append(f"{first} & {lab} & " + " & ".join(cells) + r" \\")
+        if reg != REGIONS[-1]:
+            lines.append(r"\middlehline")
     Path("paper/tables").mkdir(parents=True, exist_ok=True)
+    lines.append(r"\bottomhline")  # inside the file: \noalign must follow a row directly
     Path("paper/tables/transfer.tex").write_text("\n".join(lines) + "\n")
+
+
+PRETTY = {
+    "Rd frozen at MID": "$R_d$ frozen at MID value",
+    "sampling frozen at MID": "$\\Delta_{obs},\\Delta t_{obs},U_{rms}$ frozen at MID",
+    "geometric-mean law": "geometric-mean law (own $\\kappa$)",
+    "fixed sigma_t (tuned@MID)": "$\\sigma_t$ fixed (tuned at MID)",
+    "sigma_t dispersion only": "$\\sigma_t$ without revisit cap",
+    "power-law spectrum": "power-law frequency density",
+    "+ Laplacian loss": "+ Laplacian penalty",
+    "Rd = LaCasce surface mode": "$R_d$ of LaCasce \\& Groeskamp",
+    "Rd swapped": "$R_d$ of another box (worst)",
+}
 
 
 def figure3():
     """Ablation and counterfactual matrix: change of NRMSE and lambda_x vs full PG-FF (%)."""
-    base = {r["region"]: r for r in records("transfer") if r["method"] == "PG-FF (ours)"}
+    base = {r["region"]: r for r in records("transfer") if r["method"] == METHODS[-1][2]}
     rows = records("ablate") + records("counterfactual")
     names = []
     for r in rows:
@@ -155,26 +184,34 @@ def figure3():
             dl if np.isnan(M[i, len(REGIONS) + j]) else max(M[i, len(REGIONS) + j], dl)
         )
     P.setup()
-    fig, ax = plt.subplots(figsize=(P.COL1 * 1.35, 0.32 * len(names) + 0.9))
-    lim = np.nanpercentile(np.abs(M), 95)
+    fig, ax = plt.subplots(figsize=(P.COL1, 0.24 * len(names) + 0.6))
+    lim = 30.0  # colour saturates at +-30 %; the numbers carry the exact values
     ax.imshow(M, cmap=P.DIVERGING, vmin=-lim, vmax=lim, aspect="auto")
     for i in range(M.shape[0]):
         for j in range(M.shape[1]):
             if np.isfinite(M[i, j]):
+                v = round(M[i, j])
                 ax.text(
                     j,
                     i,
-                    f"{M[i, j]:+.0f}",
+                    f"{v:+d}" if v else "0",
                     ha="center",
                     va="center",
-                    fontsize=6,
+                    fontsize=5.5,
                     color="white" if abs(M[i, j]) > 0.6 * lim else P.INK,
                 )
     short = ["LOW", "MID", "HIGH"]
     ax.set_xticks(range(M.shape[1]), [f"{s}" for s in short] * 2)
-    ax.set_yticks(range(len(names)), names)
+    for i in range(M.shape[0]):
+        for j in range(M.shape[1]):
+            if not np.isfinite(M[i, j]):
+                ax.text(j, i, "--", ha="center", va="center", fontsize=5.5, color=P.MUTED)
+    ax.set_yticks(range(len(names)), [PRETTY.get(n, n) for n in names], fontsize=6.5)
+    ax.tick_params(axis="x", labelsize=6.5)
+    ax.minorticks_off()
     ax.axvline(2.5, color="white", lw=2)
-    ax.set_title("$\\Delta$NRMSE (\\%) \\hspace{5em} $\\Delta\\lambda_x$ (\\%)")
+    for x0, lab in [(1, "$\\Delta$NRMSE (\\%)"), (4, "$\\Delta\\lambda_x$ (\\%)")]:
+        ax.text(x0, -0.7, lab, ha="center", va="bottom", fontsize=7)
     ax.tick_params(length=0)
     P.save(fig, "fig3_ablation")
 

@@ -23,6 +23,7 @@ METHOD_COLORS = {
     "FF": TOL_BRIGHT[0],
     "SIREN": TOL_BRIGHT[3],
     "PG-FF": TOL_BRIGHT[1],
+    "PG-FF-$\\kappa$": TOL_BRIGHT[5],
     "Random": TOL_BRIGHT[6],
     "Max-gradient": TOL_BRIGHT[4],
     "Max-variance": TOL_BRIGHT[0],
