@@ -11,6 +11,7 @@ from __future__ import annotations
 import base64
 import io
 import json
+import re
 import sys
 from html import escape
 from pathlib import Path
@@ -29,6 +30,7 @@ from analyze_phase1 import KEYS, optimum  # noqa: E402
 from phase2_transfer import EVAL, load, observe  # noqa: E402
 
 OUT = Path("figures/drawio/method.drawio")
+ICONS = Path("figures/drawio/icons")
 RES = Path("results")
 DIV = P.DIVERGING
 SERIF = "Times New Roman"
@@ -336,6 +338,19 @@ def img(uri, border=None):
     return f"shape=image;html=1;imageAspect=0;aspect=fixed;{b}image={uri};"
 
 
+def icon(name, color):
+    """SVG glyph from figures/drawio/icons (Material Symbols / Simple Icons), recoloured."""
+    svg = (ICONS / f"{name}.svg").read_text()
+    svg = re.sub(r"<title>.*?</title>", "", svg).replace("<svg ", f'<svg fill="{color}" ', 1)
+    return "data:image/svg+xml," + base64.b64encode(svg.encode()).decode()
+
+
+def avatar(D, x, y, color, name, size=40):
+    D.vertex(x, y, size, size, "", f"ellipse;html=1;fillColor={color};strokeColor=none;")
+    g = int(size * 0.64)
+    D.vertex(x + (size - g) / 2, y + (size - g) / 2, g, g, style=img(icon(name, "#FFFFFF")))
+
+
 ARROW = (
     f"edgeStyle=orthogonalEdgeStyle;rounded=1;html=1;strokeColor={P.INK};strokeWidth=1.4;"
     "endArrow=block;endFill=1;endSize=5;"
@@ -440,7 +455,7 @@ def build(T, N):
         "<br><font color='#666666'><i>never refitted on ocean data</i></font>",
         box("#FFFFFF", PURPLE, 1.8),
     )
-    D.vertex(963, 44, 22, 26, "&#128274;", txt(15))
+    D.vertex(966, 46, 18, 18, style=img(icon("lock", PURPLE)))
     ho = D.vertex(
         1012,
         40,
@@ -678,48 +693,43 @@ def build(T, N):
         CODE,
     )
     hum = D.vertex(x1 + 10, y0 + 246, 138, 132, style=box(TINT[YELLOW], YELLOW, 1.4))
-    D.vertex(
-        x1 + 22, y0 + 256, 26, 40, "", f"shape=actor;html=1;fillColor={P.INK};strokeColor=none;"
-    )
-    D.vertex(x1 + 54, y0 + 256, 90, 36, "<b>Human</b><br>physics priors", txt(13, align="left"))
+    avatar(D, x1 + 18, y0 + 254, BLUE, "psychology")
+    D.vertex(x1 + 64, y0 + 254, 82, 40, "<b>Human</b><br>expert priors", txt(13, align="left"))
     D.vertex(
         x1 + 16,
-        y0 + 300,
+        y0 + 302,
         128,
         74,
         "\\(R_d\\)-scale spacing,<br>OW regimes,<br>glider kinematics,<br>approval",
         txt(12.5, P.MUTED, align="left", valign="top"),
     )
     ag = D.vertex(x1 + 162, y0 + 246, 138, 132, style=box(TINT[YELLOW], YELLOW, 1.4))
-    # small robot icon from primitives
-    rx, ry = x1 + 174, y0 + 262
-    D.line(
-        rx + 13,
-        ry - 6,
-        rx + 13,
-        ry,
-        f"endArrow=oval;endFill=1;endSize=4;html=1;strokeColor={P.INK};strokeWidth=1.4;",
-    )
-    D.vertex(rx, ry, 26, 22, "", f"rounded=1;arcSize=25;html=1;fillColor={P.INK};strokeColor=none;")
-    for ex in (5, 15):
-        D.vertex(rx + ex, ry + 7, 6, 6, "", "ellipse;html=1;fillColor=#FFFFFF;strokeColor=none;")
+    avatar(D, x1 + 170, y0 + 254, "#2B2F36", "smart_toy")
+    # brand badge: the agent used in this study
     D.vertex(
-        rx + 3,
-        ry + 23,
-        20,
-        12,
-        "",
-        f"rounded=1;arcSize=20;html=1;fillColor={P.INK};strokeColor=none;",
+        x1 + 195, y0 + 279, 20, 20, "", "ellipse;html=1;fillColor=#FFFFFF;strokeColor=#D97757;"
     )
-    D.vertex(x1 + 206, y0 + 256, 92, 36, "<b>Agent</b><br>(LLM)", txt(13, align="left"))
+    D.vertex(x1 + 198, y0 + 282, 14, 14, style=img(icon("claude", "#D97757")))
+    D.vertex(
+        x1 + 218,
+        y0 + 254,
+        82,
+        40,
+        "<b>Agent</b><br><font color='#D97757'>Claude Code</font>",
+        txt(13, align="left"),
+    )
     D.vertex(
         x1 + 168,
-        y0 + 300,
+        y0 + 302,
         128,
-        74,
-        "reads verifier JSON,<br>attributes failures,<br>writes &amp; runs<br>sampling policies",
+        48,
+        "reads verifier JSON,<br>attributes failures,<br>writes &amp; runs code:",
         txt(12.5, P.MUTED, align="left", valign="top"),
     )
+    for i, (name, col) in enumerate(
+        (("python", "#3776AB"), ("pytorch", "#EE4C2C"), ("git", "#F03C2E"))
+    ):
+        D.vertex(x1 + 170 + 26 * i, y0 + 353, 16, 16, style=img(icon(name, col)))
     gl = D.vertex(x1 + 10, y0 + 392, 290, 130, style=box("#FFFFFF", GREEN, 1.6))
     D.vertex(x1 + 18, y0 + 398, 110, 110, style=img(T["glider"], P.MUTED))
     D.vertex(x1 + 136, y0 + 396, 160, 20, "<b>Glider deployment</b>", txt(13.5, align="left"))
