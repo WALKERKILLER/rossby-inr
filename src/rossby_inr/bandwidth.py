@@ -24,10 +24,10 @@ def long_rossby_speed_km_day(lat_deg: float, rd_km: float) -> float:
     return b * (rd_km * 1e3) ** 2 * 86400 / 1e3
 
 
-def along_track_urms(x_km, y_km, t_day, ssh_m, lat_deg, max_sep_km=20.0, min_sep_km=12.0):
+def along_track_urms(x_km, y_km, t_day, ssh_m, lat_deg, max_sep_km=40.0, min_sep_km=20.0):
     """Geostrophic speed scale from along-track SSH slopes of same-day neighbours.
 
-    Uses pairs separated by min_sep..max_sep km on the same day (reduces grid noise);
+    Uses pairs separated by 20-40 km on the same day (suppresses instrument noise);
     cross-track velocity v = g/f d(eta)/ds, and U_rms = sqrt(2) * rms(v) for isotropy.
     """
     from scipy.spatial import cKDTree
@@ -51,3 +51,27 @@ def along_track_urms(x_km, y_km, t_day, ssh_m, lat_deg, max_sep_km=20.0, min_sep
         v.append(GRAV / f * (e[pairs[ok, 0]] - e[pairs[ok, 1]]) / (d[ok] * 1e3))
     v = np.concatenate(v)
     return float(math.sqrt(2) * np.sqrt(np.mean(v**2))) * 86.4  # m/s -> km/day
+
+
+def sigma_time(sigma_x: float, u_eff_km_day: float, dt_obs_day: float, beta: float) -> float:
+    """Temporal double envelope: dispersion rule capped by the revisit (Nyquist) interval."""
+    return min(sigma_x * u_eff_km_day, beta / dt_obs_day)
+
+
+def revisit_interval(x_obs: np.ndarray, grid_xy: np.ndarray, days, radius_km: float) -> float:
+    """Delta_t_obs = 2 x mean time gap from (node, day) to the nearest-in-time observation
+    lying within ``radius_km`` of the node (the temporal analogue of Delta_obs)."""
+    from scipy.spatial import cKDTree
+
+    tree = cKDTree(x_obs[:, :2])
+    near = tree.query_ball_point(grid_xy, r=radius_km)
+    gaps = []
+    for idx in near[:: max(1, len(near) // 2000)]:
+        if not idx:
+            continue
+        t = np.sort(x_obs[idx, 2])
+        for d in days:
+            j = np.searchsorted(t, d)
+            c = [abs(t[k] - d) for k in (j - 1, j) if 0 <= k < len(t)]
+            gaps.append(min(c))
+    return 2.0 * float(np.mean(gaps))

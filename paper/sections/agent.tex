@@ -1,0 +1,11 @@
+\subsection{Verifier-grounded human--agent loop}
+\label{sec:agent}
+A recurring weakness of ``AI-assisted science'' claims is that the agent could be replaced by grid search with no loss.
+We therefore separate three roles and compare against exactly that replacement.
+The \emph{verifier} (above) is the only judge.
+The \emph{human} contributes physical priors that were written down before any experiment (the project plan): the deformation-radius scale law, the Okubo--Weiss partition into strain-dominated fronts ($W>0$) and eddy cores ($W<0$), the preference for regions that the satellites will not revisit, and glider kinematics.
+The \emph{agent} (a large language model, Claude, operating the code base) reads the verifier's JSON, attributes failures, and edits the reward function of the sampling policy as code, in the spirit of program search with verifiers \citep{romera2024funsearch}.
+Five strategies share the same planner, budget and kinematics and differ only in their reward map:
+random walks; maximum SSH gradient; maximum ensemble spread (uncertainty sampling); \emph{agent only}, restricted to the generic features (spread, gradient, distance to future tracks) and to the verifier's scalar score; and \emph{human+agent}, which may additionally use the Okubo--Weiss field and $R_d$.
+Both agent arms receive the same number of development rounds on the four 2013 episodes; every proposal, its verifier outcome and the keep/revert decision are appended to an auditable trace (\texttt{logs/human\_agent\_trace.jsonl}).
+The held-out window is evaluated once, after development stops.

@@ -18,6 +18,9 @@ import numpy as np
 import torch
 from torch import nn
 
+# Adam learning rates: SIREN needs a smaller step (Sitzmann et al. 2020 use 1e-4).
+DEFAULT_LR = {"ff": 1e-3, "pl": 1e-3, "siren": 1e-4}
+
 
 @dataclass
 class EncodingSpec:
@@ -110,7 +113,9 @@ class EnsembleINR(nn.Module):
         n = len(self.W)
         xe = x if x.dim() == 3 else x[None].expand(self.E, -1, -1)
         if self.kind == "siren":
-            h = xe * (2 * math.pi * self.in_scale)  # map cycles/unit -> radians
+            # first-layer weights ~ U(-1/d, 1/d) have std 1/(d sqrt 3); rescale so that the
+            # pre-activation frequency std equals sigma (cycles/unit), as for FF networks
+            h = xe * (2 * math.pi * self.in_scale * math.sqrt(3) * self.d_in / self.omega0)
             for i in range(n - 1):
                 h = torch.bmm(h, self.W[i]) + self.b[i]
                 h = torch.sin(self.omega0 * h)

@@ -24,9 +24,9 @@ class GliderBudget:
     margin_km: float = 20.0
 
 
-def _sample(R, pts, dx):
+def _sample(R, pts, dx, dy):
     """Bilinear sample of R (ny, nx) at km coordinates pts (n, 2) on a cell-centred grid."""
-    c = np.vstack([pts[:, 1] / dx - 0.5, pts[:, 0] / dx - 0.5])
+    c = np.vstack([pts[:, 1] / dy - 0.5, pts[:, 0] / dx - 0.5])
     return map_coordinates(R, c, order=1, mode="nearest")
 
 
@@ -39,16 +39,18 @@ def plan(
     starts: np.ndarray | None = None,
     rng: np.random.Generator | None = None,
     random_walk: bool = False,
+    dy: float | None = None,
 ) -> list[np.ndarray]:
     """Plan ``n_gliders`` paths; returns list of (n, 3) arrays of (x_km, y_km, t_day)."""
     rng = rng or np.random.default_rng(0)
+    dy = dx if dy is None else dy
     ny, nx = reward.shape
-    Lx, Ly = nx * dx, ny * dx
+    Lx, Ly = nx * dx, ny * dy
     m = budget.margin_km
     R = np.nan_to_num(np.asarray(reward, float))
     R = (R - R.min()) / (R.max() - R.min() + 1e-12)
     yy, xx = np.mgrid[0:ny, 0:nx]
-    gx, gy = (xx + 0.5) * dx, (yy + 0.5) * dx
+    gx, gy = (xx + 0.5) * dx, (yy + 0.5) * dy
 
     def suppress(R, p, scale):
         return R * (1 - np.exp(-((gx - p[0]) ** 2 + (gy - p[1]) ** 2) / (2 * scale**2)))
@@ -91,7 +93,7 @@ def plan(
                 ray = ray[
                     (ray[:, 0] > m) & (ray[:, 0] < Lx - m) & (ray[:, 1] > m) & (ray[:, 1] < Ly - m)
                 ]
-                v = float(_sample(Rw, ray, dx).mean()) if len(ray) else -1.0
+                v = float(_sample(Rw, ray, dx, dy).mean()) if len(ray) else -1.0
                 if random_walk:
                     v = 0.0
                 if v > best:

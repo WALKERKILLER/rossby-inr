@@ -54,12 +54,16 @@ def run_case(family, rd_km, nx, L, spin_years, n_snap, snap_days, out_dir, devic
     steps_per_day = max(1, int(round(day / p.dt)))
     m.set_dt(day / steps_per_day)
 
+    spd0 = steps_per_day
+
     def advance_day():
         nonlocal steps_per_day
         m.run(steps_per_day, check_every=steps_per_day)
         while m.cfl() > 0.3:
             steps_per_day *= 2
             m.set_dt(day / steps_per_day)
+            if steps_per_day > 16 * spd0:
+                raise FloatingPointError("dt collapsed: likely numerical instability")
 
     ke_t, t_days = [], []
     t0 = time.time()
@@ -70,6 +74,12 @@ def run_case(family, rd_km, nx, L, spin_years, n_snap, snap_days, out_dir, devic
             ke, ape = m.energy()
             ke_t.append(ke)
             t_days.append(d)
+        if d % 100 == 0:
+            print(
+                f"rd={rd_km} day={d} dt={m.p.dt:.0f} ke={ke:.3e} cfl={m.cfl():.2f} "
+                f"wall={time.time() - t0:.0f}s",
+                flush=True,
+            )
     snaps, specs = [], []
     for _ in range(n_snap):
         for _ in range(int(snap_days)):

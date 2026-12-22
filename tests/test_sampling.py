@@ -37,3 +37,21 @@ def test_glider_respects_speed_budget():
     assert path[-1, 2] <= 7
     dist = np.sum(np.linalg.norm(np.diff(path[:, :2], axis=0), axis=1))
     assert dist <= 20 * 7 + 2
+
+
+def test_glider_planner_budget_and_reward_seeking():
+    from rossby_inr.glider import GliderBudget, plan
+
+    ny, nx, dx, dy = 100, 120, 4.0, 5.0
+    yy, xx = np.mgrid[0:ny, 0:nx]
+    reward = np.exp(-(((xx - 90) * dx) ** 2 + ((yy - 20) * dy) ** 2) / (2 * 40.0**2))
+    b = GliderBudget(n_gliders=2, days=5)
+    paths = plan(reward, dx, b, dy=dy)
+    for p in paths:
+        d = np.linalg.norm(np.diff(p[:, :2], axis=0), axis=1).sum()
+        assert d <= b.speed_km_day * b.days + b.step_km
+        assert p[:, 2].max() <= b.days + 1e-9
+    start = paths[0][0, :2]
+    assert abs(start[0] - 90.5 * dx) < 3 * dx and abs(start[1] - 20.5 * dy) < 3 * dy
+    rnd = plan(reward, dx, b, dy=dy, random_walk=True, rng=np.random.default_rng(1))
+    assert len(rnd) == 2

@@ -14,9 +14,15 @@ from pathlib import Path
 
 import numpy as np
 
-from rossby_inr.bandwidth import along_track_urms, long_rossby_speed_km_day, sigma_space
+from rossby_inr.bandwidth import (
+    along_track_urms,
+    long_rossby_speed_km_day,
+    revisit_interval,
+    sigma_space,
+    sigma_time,
+)
 from rossby_inr.baselines import gaussian_oi
-from rossby_inr.inr import EncodingSpec, FitConfig, fit_ensemble
+from rossby_inr.inr import DEFAULT_LR, EncodingSpec, FitConfig, fit_ensemble
 from rossby_inr.sampling import constellation_obs, distance_to_obs
 from rossby_inr.verifier import effective_resolution_stack, verify
 
@@ -77,7 +83,7 @@ def score(truth, pred, masks, dx):
 
 def run_inr(kind, sx, st, x, y, grid, seeds, iters, lap_reg=0.0):
     specs = [EncodingSpec(kind, sigma_x=sx, sigma_t=st, seed=s) for s in seeds]
-    cfg = FitConfig(iters=iters, lr=1e-3, lap_reg=lap_reg)
+    cfg = FitConfig(iters=iters, lr=DEFAULT_LR[kind], lap_reg=lap_reg)
     return fit_ensemble(specs, x, y, grid, cfg, domain_lo=grid.min(0), domain_hi=grid.max(0))
 
 
@@ -89,9 +95,13 @@ def main():
     ap.add_argument("--iters", type=int, default=3000)
     ap.add_argument("--seeds", type=int, default=3)
     ap.add_argument("--out", default="results/phase2.jsonl")
+    ap.add_argument("--sx-grid", type=float, nargs="*", default=list(np.geomspace(2e-3, 4e-2, 6)))
+    ap.add_argument("--st-grid", type=float, nargs="*", default=[0.01, 0.03, 0.1, 0.3])
+    ap.add_argument("--tune-methods", nargs="*", default=["ff", "siren", "oi"])
     a = ap.parse_args()
-    consts = json.loads(Path("results/phase1_constants.json").read_text())
-    alpha, beta, scale = consts["alpha"], consts["beta"], consts.get("scale", "rd")
+    if a.stage != "tune":
+        consts = json.loads(Path("results/phase1_constants.json").read_text())
+        alpha, beta, scale = consts["alpha"], consts["beta"], consts.get("scale", "rd")
     out = open(a.out, "a")
     seeds = list(range(a.seeds))
     data = {r: load(r) for r in REGIONS}
@@ -111,13 +121,22 @@ def main():
         cr = long_rossby_speed_km_day(meta["lat0"], rd)
         L = rd if scale == "rd" else consts["le_over_rd"] * rd
         sx = sigma_space(L, dobs, alpha, beta)
+        n = ssh.shape[1]
+        xc = (np.arange(n) + 0.5) * meta["dx_km"]
+        X, Y = np.meshgrid(xc, xc)
+        dt_obs = revisit_interval(
+            x, np.c_[X.ravel(), Y.ravel()], np.arange(EVAL.start, EVAL.stop, 3), dobs / 2
+        )
+        ueff = float(np.hypot(urms, cr))
         return {
             "rd_km": rd,
             "delta_obs_km": dobs,
+            "dt_obs_day": dt_obs,
             "urms_km_day": urms,
             "cR_km_day": cr,
             "sigma_x": sx,
-            "sigma_t": sx * float(np.hypot(urms, cr)),
+            "sigma_t": sigma_time(sx, ueff, dt_obs, beta),
+            "sigma_t_dispersion_only": sx * ueff,
             "sigma_x_phys_only": alpha / L,
             "sigma_x_obs_only": beta / dobs,
         }
@@ -127,23 +146,25 @@ def main():
         ssh, _, meta = data["MID_37N"]
         x, y, masks = obs["MID_37N"]
         grid = eval_grid(ssh.shape[1], meta["dx_km"], ssh.shape[0])
-        for kind in ("ff", "siren"):
-            for sx in np.geomspace(2e-3, 4e-2, 6):
-                for st in (0.01, 0.03, 0.1):
-                    t0 = time.time()
-                    p = run_inr(kind, sx, st, x, y, grid, [0], a.iters)[0]
-                    s = score(ssh, p.reshape(ssh.shape), masks, meta["dx_km"])
-                    log(
-                        {
-                            "stage": "tune",
-                            "method": kind,
-                            "sigma_x": sx,
-                            "sigma_t": st,
-                            **s,
-                            "wall_s": time.time() - t0,
-                        }
-                    )
-        for Lx in (50.0, 75.0, 100.0, 150.0):
+        kinds = [k for k in ("ff", "siren") if k in a.tune_methods]
+        for kind, st_ in [(k, st) for k in kinds for st in a.st_grid]:
+            t0 = time.time()
+            configs = [(sx, st_) for sx in a.sx_grid]
+            specs = [EncodingSpec(kind, sigma_x=sx, sigma_t=st, seed=0) for sx, st in configs]
+            P = fit_ensemble(specs, x, y, grid, FitConfig(iters=a.iters, lr=DEFAULT_LR[kind]))
+            for (sx, st), p in zip(configs, P, strict=True):
+                s_ = score(ssh, p.reshape(ssh.shape), masks, meta["dx_km"])
+                log(
+                    {
+                        "stage": "tune",
+                        "method": kind,
+                        "sigma_x": sx,
+                        "sigma_t": st,
+                        **s_,
+                        "wall_s": time.time() - t0,
+                    }
+                )
+        for Lx in (50.0, 75.0, 100.0, 150.0) if "oi" in a.tune_methods else ():
             for Lt in (5.0, 10.0, 20.0):
                 p = gaussian_oi(x, y, grid, Lx=Lx, Lt=Lt, noise=0.01)
                 s = score(ssh, p.reshape(ssh.shape), masks, meta["dx_km"])
@@ -186,8 +207,18 @@ def main():
             return P
 
         if a.stage == "transfer":
+            run_dir = Path("results/runs")
+            run_dir.mkdir(parents=True, exist_ok=True)
+
+            def keep(tag, pred):
+                np.save(
+                    run_dir / f"phase2_{region}_{tag}.npy",
+                    pred.reshape(ssh.shape)[EVAL].astype(np.float32),
+                )
+
             t = tuned["oi"]
             p = gaussian_oi(x, y, grid, Lx=t["Lx"], Lt=t["Lt"], noise=0.01)
+            keep("oi", p)
             log(
                 {
                     "stage": "transfer",
@@ -199,14 +230,10 @@ def main():
             )
             for kind, name in (("ff", "FF (tuned@MID)"), ("siren", "SIREN (tuned@MID)")):
                 t = tuned[kind]
-                inr_eval(name, kind, t["sigma_x"], t["sigma_t"])
-            P = inr_eval("PG-FF (ours)", "ff", ph["sigma_x"], ph["sigma_t"])
-            np.save(
-                f"results/runs_phase2_pgff_{region}.npy",
-                P.mean(0).reshape(ssh.shape)[EVAL].astype(np.float32),
-            )
+                keep(kind, inr_eval(name, kind, t["sigma_x"], t["sigma_t"]).mean(0))
+            keep("pgff", inr_eval("PG-FF (ours)", "ff", ph["sigma_x"], ph["sigma_t"]).mean(0))
             if region == REGIONS[0]:
-                Path("results").mkdir(exist_ok=True)
+                np.save(run_dir / "phase2_masks_note.npy", np.array([EVAL.start, EVAL.stop]))
         elif a.stage == "ablate":
             t = tuned["ff"]
             sx, st = ph["sigma_x"], ph["sigma_t"]
@@ -220,6 +247,7 @@ def main():
                 ph["sigma_x_obs_only"] * st / sx,
             )
             inr_eval("fixed sigma_t (tuned@MID)", "ff", sx, t["sigma_t"])
+            inr_eval("no revisit cap on sigma_t", "ff", sx, ph["sigma_t_dispersion_only"])
             inr_eval("power-law spectrum", "pl", sx, st)
             inr_eval("+ Laplacian loss", "ff", sx, st, lap=0.05)
             ph2 = physics(region, rd_source="rd_lacasce_km")
