@@ -38,7 +38,9 @@ def figure4(test_D=21, chosen=None):
     tested = final_versions(rows)
     P.setup()
     fig = plt.figure(figsize=(P.COL2, 2.9))
-    gs = fig.add_gridspec(1, 3, width_ratios=[1.05, 1.0, 1.15], wspace=0.35)
+    gs = fig.add_gridspec(
+        1, 3, width_ratios=[1.0, 1.0, 1.15], wspace=0.62, left=0.01, right=0.985, bottom=0.15
+    )
     # (a) map of the test episode
     ax = fig.add_subplot(gs[0, 0])
     feats = sorted(
@@ -126,14 +128,26 @@ def figure4(test_D=21, chosen=None):
             for r in rows
             if r["split"] == "dev" and label(r["policy"]) == lab
         ]
-        ax.axhline(np.mean(v), color=P.METHOD_COLORS[lab], lw=0.8, ls=ls, label=f"{lab} (dev)")
+        m = np.mean(v)
+        ax.axhline(m, color=P.METHOD_COLORS[lab], lw=0.8, ls=ls)
+        # direct labels: the reference lines stay out of the legend
+        right = lab == "Random"
+        ax.text(
+            2.0 if right else 0.0,
+            m + (0.03 if right else -0.03),
+            f"{lab} (dev)",
+            ha="right" if right else "left",
+            va="bottom" if right else "top",
+            fontsize=6,
+            color=P.MUTED,
+        )
     ax.set_xticks([0, 1, 2], ["v0", "v1", "v2"])
     ax.set(
         xlabel="development round",
         ylabel="dev blind-zone gain (\\%)",
         title="(c) verifier-grounded rounds",
     )
-    ax.legend(frameon=False, loc="lower right", fontsize=6)
+    ax.legend(frameon=False, loc="lower right", bbox_to_anchor=(1.0, 0.1), fontsize=6)
     P.save(fig, "fig4_glider")
 
 
