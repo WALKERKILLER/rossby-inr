@@ -78,3 +78,17 @@ def test_verify_package_is_json_serialisable():
     assert res["nrmse"] == pytest.approx(0.1, rel=0.1)
     assert len(res["top_error_hotspots"]) == 3
     assert res["region"] == "test"
+
+
+def test_data_challenge_scores_perfect_and_smoothed():
+    from rossby_inr.verifier import data_challenge_scores
+
+    rng = np.random.default_rng(0)
+    base = np.stack([_field(n=64, seed=s)[0] for s in range(1)])[0]
+    ref = np.stack([np.roll(base, t, axis=1) for t in range(40)])  # eastward drift
+    s = data_challenge_scores(ref, ref + 1e-6 * rng.standard_normal(ref.shape), 0.05)
+    assert s["mu_rmse"] > 0.99
+    k = np.fft.fftfreq(64)
+    lowpass = np.real(np.fft.ifft(np.fft.fft(ref, axis=2) * (np.abs(k) < 0.1), axis=2))
+    s2 = data_challenge_scores(ref, lowpass, 0.05)
+    assert s2["lambda_x_deg"] > s["lambda_x_deg"]

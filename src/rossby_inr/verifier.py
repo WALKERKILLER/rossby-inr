@@ -229,3 +229,55 @@ def main(argv=None):
 
 if __name__ == "__main__":
     main()
+
+
+def data_challenge_scores(ref: np.ndarray, rec: np.ndarray, dlon_deg: float, dt_day: float = 1.0):
+    """Scores of the 2020a SSH-mapping data challenge on (time, lat, lon) maps.
+
+    * mu/sigma of the daily RMSE score 1 - RMSE(t)/RMS(ref(t))
+    * lambda_x (deg) and lambda_t (days): shortest wavelengths where the (time, lon) PSD score
+      1 - PSD(err)/PSD(ref) first drops below 0.5; PSDs are computed in (time, lon) with
+      constant detrend and Hann windows as in the challenge's ``psd_based_scores``, averaged
+      over latitude, then marginalised over the other axis (robust to spectral leakage).
+    """
+    ref = np.asarray(ref, float)
+    rec = np.asarray(rec, float)
+    err = rec - ref
+    rmse_t = np.sqrt((err**2).mean(axis=(1, 2)))
+    rms_t = np.sqrt((ref**2).mean(axis=(1, 2)))
+    score_t = 1 - rmse_t / rms_t
+    nt, ny, nx = ref.shape
+    w = np.outer(np.hanning(nt), np.hanning(nx))[:, None, :]
+
+    def psd(a):
+        a = a - a.mean(axis=(0, 2), keepdims=True)
+        F = np.fft.fft2(a * w, axes=(0, 2))
+        return (np.abs(F) ** 2).mean(axis=1)  # average over latitude -> (nt, nx)
+
+    ft = np.fft.fftfreq(nt, d=dt_day)
+    fx = np.fft.fftfreq(nx, d=dlon_deg)
+    pe, pr = psd(err), psd(ref)
+    sel_t, sel_x = ft > 0, fx > 0
+
+    def first_crossing(e, r, f):
+        sc = 1 - e / np.maximum(r, 1e-30)
+        bad = np.nonzero(sc < 0.5)[0]
+        if len(bad) == 0:
+            return 1 / f[-1]
+        if bad[0] == 0:
+            return 1 / f[0]
+        i = bad[0]
+        # linear interpolation of the 0.5 crossing in frequency
+        fc = f[i - 1] + (0.5 - sc[i - 1]) * (f[i] - f[i - 1]) / (sc[i] - sc[i - 1])
+        return 1 / fc
+
+    # marginal spectra: integrate the (time, lon) PSD over the other axis, positive freqs
+    lam_x = first_crossing(pe[:, sel_x].sum(0), pr[:, sel_x].sum(0), fx[sel_x])
+    lam_t = first_crossing(pe[sel_t].sum(1), pr[sel_t].sum(1), ft[sel_t])
+    return {
+        "mu_rmse": float(score_t.mean()),
+        "sigma_rmse": float(score_t.std()),
+        "lambda_x_deg": float(lam_x),
+        "lambda_t_days": float(lam_t),
+        "rmse_m": float(np.sqrt((err**2).mean())),
+    }

@@ -18,3 +18,4 @@ paper/*.fdb_latexmk
 paper/*.synctex.gz
 paper/*.toc
 logs/run/
+figures/drawio/_preview*

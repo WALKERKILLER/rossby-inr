@@ -115,7 +115,9 @@ class EnsembleINR(nn.Module):
                 h = torch.bmm(h, self.W[i]) + self.b[i]
                 h = torch.sin(self.omega0 * h)
             return (torch.bmm(h, self.W[-1]) + self.b[-1])[..., 0]
-        proj = 2 * math.pi * torch.bmm(xe, self.B)
+        with torch.autocast(xe.device.type, enabled=False):
+            # phases reach O(10^2) rad: keep the projection in fp32 even under autocast
+            proj = 2 * math.pi * torch.bmm(xe.float(), self.B)
         h = torch.cat([torch.cos(proj), torch.sin(proj)], dim=-1)
         for i in range(n - 1):
             h = nn.functional.silu(torch.bmm(h, self.W[i]) + self.b[i])
@@ -131,6 +133,7 @@ class FitConfig:
     n_colloc: int = 2048
     device: str = "cuda" if torch.cuda.is_available() else "cpu"
     log_every: int = 0
+    amp: bool = False  # fp16 autocast for hidden-layer matmuls (CUDA only)
     history: list = field(default_factory=list)
 
 
@@ -172,9 +175,14 @@ def fit_ensemble(
             device=dev,
         )
     lap0 = None
+    use_amp = cfg.amp and dev.type == "cuda"
+    scaler = torch.amp.GradScaler("cuda", enabled=use_amp)
+    torch.backends.cuda.matmul.allow_tf32 = True
     for it in range(cfg.iters):
         opt.zero_grad(set_to_none=True)
-        loss_e = ((model(xo) - yo[None]) ** 2).mean(1)  # per member
+        with torch.autocast("cuda", dtype=torch.float16, enabled=use_amp):
+            out = model(xo)
+        loss_e = ((out.float() - yo[None]) ** 2).mean(1)  # per member
         loss = loss_e.sum()
         if cfg.lap_reg > 0:
             xc = lo + (hi - lo) * torch.rand(model.E, cfg.n_colloc, len(lo), device=dev)
@@ -189,8 +197,9 @@ def fit_ensemble(
             if lap0 is None:
                 lap0 = pen.detach() + 1e-12
             loss = loss + cfg.lap_reg * (pen / lap0).sum()
-        loss.backward()
-        opt.step()
+        scaler.scale(loss).backward()
+        scaler.step(opt)
+        scaler.update()
         sched.step()
         if cfg.log_every and it % cfg.log_every == 0:
             cfg.history.append(loss_e.detach().cpu().numpy())
