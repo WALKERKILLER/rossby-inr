@@ -77,6 +77,8 @@ uv run python scripts/phase3_glider.py --arm baselines --seeds 4          # then
 uv run python scripts/phase3_glider.py --arm human_agent --version v2 --seeds 4 --episodes test
 uv run python scripts/figures_phase3.py                        # Fig. 5, Table 2
 uv run python scripts/make_numbers.py                          # paper/generated/numbers.tex
+uv run python scripts/schematic.py                             # Fig. 1 (draw.io source)
+xvfb-run -a drawio -x -f pdf --crop -o figures/drawio/method.pdf figures/drawio/method.drawio
 make -C paper                                                  # report
 ```
 
