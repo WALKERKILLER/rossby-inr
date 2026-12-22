@@ -338,10 +338,22 @@ def img(uri, border=None):
     return f"shape=image;html=1;imageAspect=0;aspect=fixed;{b}image={uri};"
 
 
-def icon(name, color):
-    """SVG glyph from figures/drawio/icons (Material Symbols / Simple Icons), recoloured."""
-    svg = (ICONS / f"{name}.svg").read_text()
-    svg = re.sub(r"<title>.*?</title>", "", svg).replace("<svg ", f'<svg fill="{color}" ', 1)
+def icon(name, color=None):
+    """Icon from figures/drawio/icons as a data URI.
+
+    Monochrome SVG glyphs are recoloured; brand-colour SVGs keep their colours; a PNG (rendered
+    from the official SVG where draw.io's PDF export mishandles masks/filters) is used as is.
+    """
+    png = ICONS / f"{name}.png"
+    if png.exists():
+        return "data:image/png," + base64.b64encode(png.read_bytes()).decode()
+    svg = re.sub(r"<title>.*?</title>", "", (ICONS / f"{name}.svg").read_text())
+    svg = re.sub(r'\s(width|height)="1em"|\sstyle="[^"]*"', "", svg)
+    if name == "codex-color":  # drop the white app-tile background, keep the mark
+        svg = re.sub(r'<path d="M19\.503 0H4\.496[^>]*fill="#fff"></path>', "", svg)
+    if color:
+        svg = svg.replace('fill="currentColor"', "")
+        svg = svg.replace("<svg ", f'<svg fill="{color}" ', 1)
     return "data:image/svg+xml," + base64.b64encode(svg.encode()).decode()
 
 
@@ -705,31 +717,25 @@ def build(T, N):
     )
     ag = D.vertex(x1 + 162, y0 + 246, 138, 132, style=box(TINT[YELLOW], YELLOW, 1.4))
     avatar(D, x1 + 170, y0 + 254, "#2B2F36", "smart_toy")
-    # brand badge: the agent used in this study
-    D.vertex(
-        x1 + 195, y0 + 279, 20, 20, "", "ellipse;html=1;fillColor=#FFFFFF;strokeColor=#D97757;"
-    )
-    D.vertex(x1 + 198, y0 + 282, 14, 14, style=img(icon("claude", "#D97757")))
-    D.vertex(
-        x1 + 218,
-        y0 + 254,
-        82,
-        40,
-        "<b>Agent</b><br><font color='#D97757'>Claude Code</font>",
-        txt(13, align="left"),
-    )
+    D.vertex(x1 + 218, y0 + 254, 82, 40, "<b>Agent</b><br>coding LLM", txt(13, align="left"))
     D.vertex(
         x1 + 168,
-        y0 + 302,
+        y0 + 300,
         128,
-        48,
-        "reads verifier JSON,<br>attributes failures,<br>writes &amp; runs code:",
+        34,
+        "reads verifier JSON,<br>writes &amp; runs policies",
         txt(12.5, P.MUTED, align="left", valign="top"),
     )
+    # any coding agent can fill the slot (Claude Code was used here); tools it drives below
+    agents = ("claudecode-color", "codex-color", "antigravity-color", "githubcopilot", "cursor")
+    for i, name in enumerate(agents):
+        mono = None if name.endswith("-color") else "#2B2F36"
+        D.vertex(x1 + 170 + 25 * i, y0 + 336, 18, 18, style=img(icon(name, mono)))
+    D.line(x1 + 170, y0 + 359, x1 + 293, y0 + 359, "endArrow=none;html=1;strokeColor=#D8CF9A;")
     for i, (name, col) in enumerate(
         (("python", "#3776AB"), ("pytorch", "#EE4C2C"), ("git", "#F03C2E"))
     ):
-        D.vertex(x1 + 170 + 26 * i, y0 + 353, 16, 16, style=img(icon(name, col)))
+        D.vertex(x1 + 172 + 25 * i, y0 + 362, 13, 13, style=img(icon(name, col)))
     gl = D.vertex(x1 + 10, y0 + 392, 290, 130, style=box("#FFFFFF", GREEN, 1.6))
     D.vertex(x1 + 18, y0 + 398, 110, 110, style=img(T["glider"], P.MUTED))
     D.vertex(x1 + 136, y0 + 396, 160, 20, "<b>Glider deployment</b>", txt(13.5, align="left"))

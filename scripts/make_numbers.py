@@ -98,6 +98,27 @@ def natl60(num):
             num[f"NatLt{k}"] = f"{r['lambda_t_days']:.1f}"
 
 
+def mechanism(num):
+    """Controlled experiments of scripts/mechanism.py (fig_mechanism)."""
+    p = RES / "mechanism.npz"
+    if not p.exists():
+        return
+    import numpy as np
+
+    c = np.load(p)
+    f, pred = c["qg_truth"], c["qg_pred"]
+    for k, name in enumerate(("Low", "Opt", "High")):
+        num[f"MechQg{name}"] = f"{np.sqrt(np.mean((pred[k] - f) ** 2)) / f.std():.2f}"
+    num["MechDobs"] = f"{float(c['qg_dobs']):.0f}"
+    for tag, name in (("cap", "Cap"), ("disp", "Disp")):
+        r = 100 * c[f"t_rmse_{tag}"]
+        num[f"MechNr{name}"] = f"{float(c[f't_nrmse_{tag}']):.2f}"
+        num[f"MechRmseZero{name}"] = f"{r[0]:.1f}"
+        num[f"MechRmseFar{name}"] = f"{np.nanmean(r[1:]):.1f}"
+    num["MechStCap"] = f"{c['t_st'][0]:.4f}"
+    num["MechStDisp"] = f"{c['t_st'][1]:.4f}"
+
+
 def glider(num):
     rows = jl("phase3_glider.jsonl")
     if not rows:
@@ -184,6 +205,7 @@ def main():
     num["Form"] = c["form"]
     phase2(num)
     natl60(num)
+    mechanism(num)
     glider(num)
     OUT.parent.mkdir(parents=True, exist_ok=True)
     lines = [f"\\newcommand{{\\n{k}}}{{{v}}}" for k, v in sorted(num.items())]

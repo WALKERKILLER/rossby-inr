@@ -173,7 +173,7 @@ def main(out="results/phase1_constants.json", fig=True):
 
 def figure1(df, opt, alpha, beta, C, table, test):
     P.setup()
-    fig, ax = plt.subplots(2, 2, figsize=(P.COL2, 4.6))
+    fig, ax = plt.subplots(2, 2, figsize=(P.COL2, 4.5))
     dense = df[(df["mask"] == "rand") & (df["mask_param"] == 0.10)]
     for rd, g in dense.groupby("rd_km"):
         s = g.groupby("sigma")["nrmse"]

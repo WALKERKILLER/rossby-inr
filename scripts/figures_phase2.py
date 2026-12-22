@@ -184,7 +184,7 @@ def figure3():
             dl if np.isnan(M[i, len(REGIONS) + j]) else max(M[i, len(REGIONS) + j], dl)
         )
     P.setup()
-    fig, ax = plt.subplots(figsize=(P.COL1, 0.24 * len(names) + 0.6))
+    fig, ax = plt.subplots(figsize=(P.COL1, 0.23 * len(names) + 0.55))
     lim = 30.0  # colour saturates at +-30 %; the numbers carry the exact values
     ax.imshow(M, cmap=P.DIVERGING, vmin=-lim, vmax=lim, aspect="auto")
     for i in range(M.shape[0]):

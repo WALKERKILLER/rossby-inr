@@ -108,7 +108,7 @@ None of our single-network maps reaches the 4DVarNet or MIOST scores, which use 
   \label{fig:ablation}
 \end{figure}
 
-The ablations (Fig.~\ref{fig:ablation}) attribute most of the transfer gain to the temporal bandwidth.
+The ablations (Fig.~\ref{fig:ablation}) attribute most of the transfer gain to the temporal bandwidth, through the mechanism shown in Fig.~\ref{fig:mechanism}f--i.
 Replacing the rule's $\sigma_t$ by the value tuned at 37$^\circ$N costs \nAbNrFixedStHigh\% in NRMSE and \nAbLxFixedStHigh\% in $\lambda_x$ in the subpolar box, and removing the revisit cap costs \nAbNrNoCapHigh\% and \nAbLxNoCapHigh\%.
 The deformation radius matters less but in the predicted direction: giving the subpolar box the $R_d$ of the subtropical box degrades it by \nAbNrSwapLowHigh\% (NRMSE) and \nAbLxSwapLowHigh\% ($\lambda_x$), whereas swaps that leave the rule on its sampling-limited branch change nothing, as they should.
 Freezing the sampling inputs at their 37$^\circ$N values costs \nAbLxSampFrozenHigh\% in $\lambda_x$ in the subpolar box, and the surface-mode radius of \citet{lacasce2020surface} performs like the first-baroclinic radius (within \nAbNrLaCasceLow\%).

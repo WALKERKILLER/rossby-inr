@@ -64,20 +64,21 @@ uv run pytest                                                  # tests
 # Phase 1: QG truth, bandwidth sweeps, scaling law (Fig. 1)
 uv run python scripts/gen_qg.py --family L --nx 512 --L 2e6    # likewise --family S
 FAM=L scripts/queue_phase1.sh 10 15 25 40                      # sweeps (resumable lanes)
-uv run python scripts/analyze_phase1.py                        # constants + Fig. 2
+uv run python scripts/analyze_phase1.py                        # constants + scaling figure
 # Phase 2: HYCOM transfer, ablations, counterfactuals
 uv run python scripts/fetch_hycom.py
 for s in tune calibrate transfer ablate counterfactual; do
   uv run python scripts/phase2_transfer.py --stage $s
 done
-uv run python scripts/figures_phase2.py                        # Figs. 3-4, Table 1
+uv run python scripts/figures_phase2.py                        # transfer + ablation figures, Table 1
 # Phase 3: NATL60 OSSE benchmark and glider human-agent loop
 uv run python scripts/phase3_natl60.py
 uv run python scripts/phase3_glider.py --arm baselines --seeds 4          # then agent_only /
 uv run python scripts/phase3_glider.py --arm human_agent --version v2 --seeds 4 --episodes test
-uv run python scripts/figures_phase3.py                        # Fig. 5, Table 2
+uv run python scripts/figures_phase3.py                        # glider figure, NATL60 table
+uv run python scripts/mechanism.py compute mechanism policy      # mechanism + policy figures
 uv run python scripts/make_numbers.py                          # paper/generated/numbers.tex
-uv run python scripts/schematic.py                             # Fig. 1 (draw.io source)
+uv run python scripts/schematic.py                             # method schematic (draw.io source)
 xvfb-run -a drawio -x -f pdf --crop -o figures/drawio/method.pdf figures/drawio/method.drawio
 make -C paper                                                  # report
 ```

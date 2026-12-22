@@ -9,6 +9,14 @@ Five strategies share the same planner, budget and kinematics and differ only in
 random walks; maximum SSH gradient; maximum ensemble spread (uncertainty sampling); \emph{agent only}, restricted to the generic features (spread, gradient, distance to future tracks) and to the verifier's scalar score; and \emph{human+agent}, which may additionally use the Okubo--Weiss field and $R_d$.
 Both agent arms receive the same number of development rounds (three) on the four 2013 episodes; every proposal, its verifier outcome and the keep/revert decision are appended to an auditable trace (\texttt{logs/human\_agent\_trace.jsonl}).
 The held-out window is evaluated once, after development stops.
+Figure~\ref{fig:policy} shows how a policy turns a reconstruction into paths, and how the reward changed over the development rounds.
+
+\begin{figure*}[t]
+  \centering
+  \includegraphics[width=\textwidth]{../figures/generated/fig_policy.pdf}
+  \caption{Anatomy of a sampling policy, on the first held-out episode. (a) Ensemble-mean PG-FF-$\kappa$ map at deployment; (b) its gradient magnitude and (c) the strain-dominated part $W^+=\max(W,0)$ of the Okubo--Weiss parameter, both rescaled to $[0,1]$; (d) their combination by the final human+agent reward; (e) the three 15-day glider paths planned on it (dots: start); (f) the blind zone used for scoring (red), where the distance to the satellite tracks of the deployment period (grey scale) exceeds twice its median. (g--k) Reward maps and paths of successive development rounds on the first development episode, titled with the mean development gain of each round (agent-only arm: no access to $W$ or $R_d$; its round v0 is omitted); the right column lists two reference strategies and the held-out gains of the final rounds.}
+  \label{fig:policy}
+\end{figure*}
 Planning features (ensemble mean, spread, gradient and Okubo--Weiss parameter at deployment) come from a four-member PG-FF-$\kappa$ ensemble fitted to the nadir data before deployment.
 The value of the glider samples is scored with a deterministic OI analysis (the covariance tuned on the HYCOM 37$^\circ$N box) of the nadir and glider data, as the relative RMSE reduction over the 15-day deployment inside the ``blind zone'', i.e. where the distance to the nearest satellite observation made during the deployment exceeds twice its median.
 We switched from an INR to an OI score before any development round, because a pilot showed that the training noise of the network (about $\pm2\%$) was as large as the value of the glider samples.
