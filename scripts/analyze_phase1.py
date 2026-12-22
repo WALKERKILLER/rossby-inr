@@ -1,0 +1,242 @@
+"""Analyse Phase-1 sweeps: optimal bandwidth sigma*, scaling-law fits, regret, Figure 1."""
+
+from __future__ import annotations
+
+import json
+from pathlib import Path
+
+import matplotlib.pyplot as plt
+import numpy as np
+import pandas as pd
+from scipy.optimize import minimize
+
+from rossby_inr import plotting as P
+
+KEYS = ["rd_km", "sample", "mask", "mask_param"]
+
+
+def optimum(g: pd.DataFrame) -> pd.Series:
+    g = g.sort_values("sigma")
+    ls, e = np.log(g["sigma"].to_numpy()), g["nrmse"].to_numpy()
+    i = int(np.argmin(e))
+    if 0 < i < len(e) - 1:
+        c = np.polyfit(ls[i - 1 : i + 2], e[i - 1 : i + 2], 2)
+        x = -c[1] / (2 * c[0]) if c[0] > 0 else ls[i]
+        x = float(np.clip(x, ls[i - 1], ls[i + 1]))
+    else:
+        x = ls[i]
+    return pd.Series(
+        {
+            "log_sigma_star": x,
+            "nrmse_min": e[i],
+            "edge": i in (0, len(e) - 1),
+            "delta_obs_km": g["delta_obs_km"].iloc[0],
+            "L_E_km": g["L_E_km"].iloc[0],
+            "curve_ls": ls,
+            "curve_e": e,
+        }
+    )
+
+
+MODELS = {
+    "Rd only": (lambda p, d: p[0] - np.log(d.rd_km), [np.log(0.3)]),
+    "Delta_obs only": (lambda p, d: p[0] - np.log(d.delta_obs_km), [np.log(0.3)]),
+    "min(Rd, Delta_obs)": (
+        lambda p, d: np.minimum(p[0] - np.log(d.rd_km), p[1] - np.log(d.delta_obs_km)),
+        [np.log(0.3), np.log(0.3)],
+    ),
+    "min(L_E, Delta_obs)": (
+        lambda p, d: np.minimum(p[0] - np.log(d.L_E_km), p[1] - np.log(d.delta_obs_km)),
+        [np.log(2.0), np.log(0.3)],
+    ),
+    "free power law": (
+        lambda p, d: p[0] + p[1] * np.log(d.rd_km) + p[2] * np.log(d.delta_obs_km),
+        [np.log(0.3), -0.5, -0.5],
+    ),
+}
+
+
+def fit(model, d):
+    f, p0 = MODELS[model]
+    r = minimize(
+        lambda p: np.mean((f(p, d) - d.log_sigma_star) ** 2),
+        p0,
+        method="Nelder-Mead",
+        options={"xatol": 1e-6, "fatol": 1e-9, "maxiter": 20000},
+    )
+    return r.x
+
+
+def regret(model, p, d):
+    f, _ = MODELS[model]
+    pred = f(p, d)
+    out = []
+    for lp, ls, e, m in zip(pred, d.curve_ls, d.curve_e, d.nrmse_min, strict=True):
+        out.append(np.interp(lp, ls, e) / m - 1.0)
+    return np.asarray(out)
+
+
+def main():
+    res = Path("results")
+    df = pd.read_csv(res / "phase1_L_ff.csv")
+    opt = df.groupby(KEYS).apply(optimum, include_groups=False).reset_index()
+    opt = opt[~opt["edge"]].copy()
+    summary = {"n_cases_L": int(len(opt))}
+    params, table = {}, []
+    for m in MODELS:
+        p = fit(m, opt)
+        params[m] = p
+        rg = regret(m, p, opt)
+        rms = float(np.sqrt(np.mean((MODELS[m][0](p, opt) - opt.log_sigma_star) ** 2)))
+        table.append(
+            {
+                "model": m,
+                "params": [float(x) for x in np.exp(p[:2])]
+                if m != "free power law"
+                else [float(x) for x in p],
+                "rms_log": rms,
+                "median_regret": float(np.median(rg)),
+                "p90_regret": float(np.quantile(rg, 0.9)),
+            }
+        )
+    test = None
+    fS = res / "phase1_S_ff.csv"
+    if fS.exists():
+        dS = pd.read_csv(fS)
+        test = dS.groupby(KEYS).apply(optimum, include_groups=False).reset_index()
+        test = test[~test["edge"]].copy()
+        for row in table:
+            rg = regret(row["model"], params[row["model"]], test)
+            row["S_median_regret"] = float(np.median(rg))
+            row["S_p90_regret"] = float(np.quantile(rg, 0.9))
+    alpha, beta = np.exp(params["min(Rd, Delta_obs)"])
+    alpha_le, beta_le = np.exp(params["min(L_E, Delta_obs)"])
+    # scale-collapse diagnostics in the physics-limited regime
+    phys = opt[alpha / opt.rd_km < beta / opt.delta_obs_km].copy()
+    phys["a_rd"] = np.exp(phys.log_sigma_star) * phys.rd_km
+    phys["a_le"] = np.exp(phys.log_sigma_star) * phys.L_E_km
+    med_rd = phys.groupby("rd_km")["a_rd"].median()
+    med_le = phys.groupby("rd_km")["a_le"].median()
+    le_over_rd = opt.groupby("rd_km")["L_E_km"].first() / opt.groupby("rd_km")["rd_km"].first()
+    summary.update(
+        {
+            "alpha": float(alpha),
+            "beta": float(beta),
+            "alpha_LE": float(alpha_le),
+            "beta_LE": float(beta_le),
+            "scale": "rd",
+            "le_over_rd": float(le_over_rd.mean()),
+            "le_over_rd_by_rd": {str(k): float(v) for k, v in le_over_rd.items()},
+            "physics_limited_cases": int(len(phys)),
+            "alpha_star_by_rd": {str(k): float(v) for k, v in med_rd.items()},
+            "cv_alpha_rd": float(med_rd.std() / med_rd.mean()) if len(med_rd) > 1 else None,
+            "cv_alpha_le": float(med_le.std() / med_le.mean()) if len(med_le) > 1 else None,
+            "models": table,
+        }
+    )
+    (res / "phase1_constants.json").write_text(json.dumps(summary, indent=2))
+    print(json.dumps(summary, indent=2))
+    figure1(df, opt, alpha, beta, table, test)
+
+
+def figure1(df, opt, alpha, beta, table, test):
+    P.setup()
+    fig, ax = plt.subplots(2, 2, figsize=(P.COL2, 4.6))
+    dense = df[(df["mask"] == "rand") & (df["mask_param"] == 0.10)]
+    for rd, g in dense.groupby("rd_km"):
+        s = g.groupby("sigma")["nrmse"]
+        med, lo, hi = s.median(), s.quantile(0.25), s.quantile(0.75)
+        c = P.RD_COLORS[int(rd)]
+        for a, x in ((ax[0, 0], med.index), (ax[0, 1], med.index * rd)):
+            a.plot(x, med.values, color=c, marker="o", label=rf"$R_d={int(rd)}$ km")
+            a.fill_between(x, lo.values, hi.values, color=c, alpha=0.15, lw=0)
+    ax[0, 0].set(
+        xscale="log",
+        yscale="log",
+        xlabel=r"bandwidth $\sigma$ (cycles km$^{-1}$)",
+        ylabel="NRMSE",
+        title=r"(a) raw sweep, 10\% random points",
+    )
+    ax[0, 1].set(xscale="log", yscale="log", xlabel=r"$\sigma R_d$", title=r"(b) rescaled by $R_d$")
+    ax[0, 0].legend(frameon=False)
+    # (c) envelope collapse
+    a = ax[1, 0]
+    x = opt.delta_obs_km / opt.rd_km
+    y = np.exp(opt.log_sigma_star) * opt.rd_km
+    for rd in sorted(opt.rd_km.unique(), reverse=True):
+        sel = opt.rd_km == rd
+        for kind, mk in (("rand", "o"), ("track", "^")):
+            s2 = sel & (opt["mask"] == kind)
+            a.scatter(
+                x[s2],
+                y[s2],
+                s=9,
+                marker=mk,
+                color=P.RD_COLORS[int(rd)],
+                alpha=0.6,
+                lw=0,
+                label=None,
+            )
+    xx = np.geomspace(x.min() * 0.8, x.max() * 1.2, 200)
+    a.plot(
+        xx,
+        np.minimum(alpha, beta / xx),
+        color=P.INK,
+        lw=1.2,
+        label=rf"$\min(\alpha,\beta R_d/\Delta_{{obs}})$: "
+        rf"$\alpha={alpha:.2f}$, $\beta={beta:.2f}$",
+    )
+    if test is not None:
+        a.scatter(
+            test.delta_obs_km / test.rd_km,
+            np.exp(test.log_sigma_star) * test.rd_km,
+            s=12,
+            marker="x",
+            color=P.MUTED,
+            lw=0.6,
+            label="family S (held out)",
+        )
+    a.set(
+        xscale="log",
+        yscale="log",
+        xlabel=r"$\Delta_{obs}/R_d$",
+        ylabel=r"$\sigma^\star R_d$",
+        title=r"(c) one law for all $R_d$ and samplings",
+    )
+    a.legend(frameon=False, loc="lower left")
+    # (d) regret per candidate law
+    a = ax[1, 1]
+    names = [t["model"] for t in table]
+    lab = {
+        "Rd only": r"$\alpha/R_d$",
+        "Delta_obs only": r"$\beta/\Delta_{obs}$",
+        "min(Rd, Delta_obs)": r"$\min(\alpha/R_d,\beta/\Delta_{obs})$",
+        "min(L_E, Delta_obs)": r"$\min(\alpha'/L_E,\beta/\Delta_{obs})$",
+        "free power law": r"$c R_d^{a}\Delta_{obs}^{b}$",
+    }
+    yv = np.arange(len(names))
+    a.barh(
+        yv + 0.18,
+        [100 * t["median_regret"] for t in table],
+        height=0.34,
+        color=P.TOL_BRIGHT[0],
+        label="family L (fit)",
+    )
+    if test is not None:
+        a.barh(
+            yv - 0.18,
+            [100 * t["S_median_regret"] for t in table],
+            height=0.34,
+            color=P.TOL_BRIGHT[1],
+            label="family S (held out)",
+        )
+    a.set_yticks(yv, [lab[n] for n in names])
+    a.invert_yaxis()
+    a.set(xlabel=r"median regret vs oracle $\sigma^\star$ (\%)", title="(d) zero-tuning regret")
+    a.legend(frameon=False, loc="lower right")
+    fig.tight_layout()
+    P.save(fig, "fig1_scaling")
+
+
+if __name__ == "__main__":
+    main()

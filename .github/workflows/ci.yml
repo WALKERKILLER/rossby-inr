@@ -1,0 +1,57 @@
+name: ci
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+  workflow_dispatch:
+
+jobs:
+  test:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: astral-sh/setup-uv@v5
+        with:
+          enable-cache: true
+      - name: Install (CPU-only torch)
+        env:
+          UV_INDEX_STRATEGY: unsafe-best-match
+        run: |
+          uv venv --python 3.12
+          uv pip install --index-url https://download.pytorch.org/whl/cpu torch
+          uv pip install -e . pytest ruff
+      - name: Lint
+        run: |
+          uv run --no-sync ruff check .
+          uv run --no-sync ruff format --check .
+      - name: Unit and physics tests
+        run: uv run --no-sync pytest -q
+      - name: Verifier CLI smoke test
+        run: |
+          uv run --no-sync python - <<'PY'
+          import numpy as np
+          rng = np.random.default_rng(0)
+          f = rng.standard_normal((64, 64))
+          np.save("t.npy", f); np.save("p.npy", f + 0.1 * rng.standard_normal(f.shape))
+          np.save("m.npy", rng.random(f.shape) < 0.05)
+          PY
+          uv run --no-sync python -m rossby_inr.verifier --truth t.npy --pred p.npy --mask m.npy --dx 4 --out v.json
+          test -s v.json
+
+  paper:
+    runs-on: ubuntu-latest
+    needs: test
+    if: hashFiles('paper/main.tex') != ''
+    steps:
+      - uses: actions/checkout@v4
+      - name: Compile report (LaTeX)
+        uses: xu-cheng/latex-action@v3
+        with:
+          root_file: main.tex
+          working_directory: paper
+          latexmk_use_lualatex: false
+      - uses: actions/upload-artifact@v4
+        with:
+          name: report-pdf
+          path: paper/main.pdf
