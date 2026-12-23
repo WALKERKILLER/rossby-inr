@@ -24,4 +24,3 @@ All networks are trained in float32 with TF32 matrix products on a single RTX\,4
 The Fourier phases $2\pi\mathbf B\mathbf v$ reach $O(10^2)$\,rad and are always computed in float32, because half precision would quantise them to about 0.25\,rad.
 SIREN uses $\omega_0=30$, the initialisation of \citet{sitzmann2020siren}, Adam with learning rate $10^{-4}$, and an input scaling that makes the standard deviation of the first-layer frequencies equal to $\sigma$, so that its bandwidth is directly comparable with Fourier features.
 OI uses a separable Gaussian covariance with relative noise variance $10^{-2}$ (Phase 2) or $5\times10^{-2}$ (noisy NATL60 data).
-The full pipeline, tests and continuous integration are in the project repository.

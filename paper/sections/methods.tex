@@ -4,9 +4,11 @@
 \begin{figure*}[t]
   \centering
   \includegraphics[width=\textwidth]{../figures/drawio/method.pdf}
-  \caption{Overview of the method; every thumbnail is drawn from the data of this study. (a) Phase~1: optimal bandwidths $\sigma^\ast$ are located by sweeps over two-layer QG turbulence with different $R_d$ and sampling, a scaling law is fitted, and its constants are frozen after a held-out QG family has selected its form. (b) Physical inputs available before any truth is seen: the deformation radius from an atlas (red boxes: HYCOM test regions), the observation spacing and revisit interval of the altimeter tracks, and the eddy velocity from along-track SSH slopes. (c) They fix the spatial and temporal bandwidth of the Gaussian frequency density $p(\mathbf B)$ of a Fourier-feature INR through Eq.~(\ref{eq:rule}); the network itself is a plain four-layer MLP, and velocities and vorticity follow by automatic differentiation. (d) Every reconstruction is scored by one deterministic verifier (noise-to-signal spectrum, Okubo--Weiss regimes, error hotspots), whose JSON output drives a loop in which human physical priors and a language-model agent design glider paths under a fixed budget; the new samples are assimilated and the map is re-fitted. Any coding agent can fill the agent slot (logos: Claude Code, Codex, Antigravity, GitHub Copilot, Cursor); the runs reported here used Claude Code. Icons: Material Symbols (Apache-2.0), Simple Icons (CC0; Git logo by Jason Long, CC BY 3.0) and LobeHub Icons (MIT); brand marks belong to their owners.}
+  \caption{Overview of the method; every thumbnail is drawn from the data of this study. (a) Phase~1: optimal bandwidths $\sigma^\ast$ are located by sweeps over two-layer QG turbulence with different $R_d$ and sampling, a scaling law is fitted, and its constants are frozen after a held-out QG family has selected its form. (b) Inputs available before any truth is seen: the deformation radius from an atlas (red boxes: HYCOM test regions), the observation spacing and revisit interval of the altimeter tracks, and the eddy velocity from along-track SSH slopes. (c) They set the spatial and temporal widths of the Gaussian frequency density $p(\mathbf B)$ of a Fourier-feature INR (Eq.~\ref{eq:rule}); velocities and vorticity follow by automatic differentiation. (d) A deterministic verifier scores every map; its JSON output drives a loop in which written physical priors and a coding agent (here Claude Code; any coding agent can fill this role) design glider paths under a fixed budget, after which the new samples are added and the analysis is re-scored.}
   \label{fig:method}
 \end{figure*}
+
+Figure~\ref{fig:method} summarises the four phases of the study.
 
 \subsection{Network and training}
 All INRs share one backbone: Fourier features with $m=128$ frequencies, followed by a four-layer MLP of width 256 with SiLU activations (about $2\times10^5$ parameters), trained with Adam (learning rate $10^{-3}$, cosine decay) on the mean-squared misfit to the standardised observations.
@@ -16,28 +18,14 @@ Ensembles of independent networks (different $\sigma$ or seeds) are trained in o
 PG-FF denotes the FF network whose bandwidth comes from Eq.~(\ref{eq:rule}); nothing else differs.
 
 \subsection{Physical inputs to the bandwidth rule}
+\label{sec:inputs}
 $R_d$ is the median of the Chelton et al. (\citeyear{chelton1998rossby}) first-baroclinic atlas over the domain; the surface-mode radius of \citet{lacasce2020surface} is used as an ablation.
 The observation spacing is $\Delta_{obs}=2\,\overline{d}$, where $\overline d$ is the mean distance from a map node to the nearest observation within a $\pm5$-day window; for parallel tracks of spacing $S$ this is a Nyquist-like interval.
 $U_{rms}=\sqrt2\,\mathrm{rms}(g f^{-1}\Delta\eta/\Delta s)$ uses same-day along-track pairs 20--40\,km apart, and $c_R=\beta_{cor}R_d^2$.
 The temporal rule is a dispersion relation: a feature of wavenumber $k$ advected at $U$ or propagating at $c_R$ decorrelates at frequency $\omega\approx k\sqrt{U^2+c_R^2}$ (Taylor's frozen-field hypothesis; \citealp{taylor1938spectrum}).
 By symmetry with space, the temporal bandwidth is capped by the revisit interval $\Delta t_{obs}$, defined as twice the mean time from a (node, day) pair to the nearest observation within $\Delta_{obs}/2$; the same $\beta$ is used, so no constant is added.
-This cap was not in the initial plan: it was introduced after the dispersion-only rule failed on the tuning region (Sect.~\ref{sec:agent}) and is reported as such.
+This cap was not in the written plan; it was added after the dispersion-only rule failed on the 37$^\circ$N tuning box, as recorded in the decision trace.
 None of these quantities uses the truth.
-
-\begin{figure*}[t]
-  \centering
-  \includegraphics[width=\textwidth]{../figures/generated/fig_mechanism.pdf}
-  \caption{Mechanism of the bandwidth rule, from two controlled fits. (a) QG truth ($R_d=15$\,km, $1000\times1000$\,km window) and crossing tracks; (b--d) FF reconstructions with $\sigma^\ast/4$, the law's $\sigma^\ast=C/\sqrt{R_d\Delta_{obs}}$ and $4\sigma^\ast$; (e) isotropic spectra, with the wavelength $1/\sigma$ of each Gaussian frequency density marked on top and the eddy ($2\pi R_d$) and sampling ($\Delta_{obs}$) scales dotted. (f--h) Hovm\"oller diagrams along the central row of the 54$^\circ$N HYCOM box: truth, and PG-FF-$\kappa$ with the dispersion-only and with the revisit-capped temporal bandwidth; dots are altimeter samples on that row. (i) RMSE over the 40-day window as a function of the time from a map node to the nearest overpass within $\Delta_{obs}/2$.}
-  \label{fig:mechanism}
-\end{figure*}
-
-\paragraph{Mechanism.}
-Figure~\ref{fig:mechanism} isolates the two halves of the rule with controlled fits.
-In space (panels a--e), a QG window observed along crossing tracks ($\Delta_{obs}=\nMechDobs$\,km) is fitted with the law's $\sigma^\ast$ and with a bandwidth four times smaller and larger.
-Too small a bandwidth cannot place energy at the eddy scale (NRMSE \nMechQgLow); too large a bandwidth fills the gaps between tracks with small-scale structure aligned with the sampling pattern (NRMSE \nMechQgHigh), the spectral overshoot that the verifier measures; $\sigma^\ast$ (NRMSE \nMechQgOpt) follows the true spectrum down to the sampling scale.
-In time (panels f--i), the 54$^\circ$N HYCOM box is fitted twice with PG-FF-$\kappa$, once with the revisit-capped $\sigma_t$ (\nMechStCap\,cycles\,day$^{-1}$) and once with the dispersion-only value (\nMechStDisp\,cycles\,day$^{-1}$).
-The higher temporal bandwidth fits the overpasses more closely (RMSE \nMechRmseZeroDisp\ against \nMechRmseZeroCap\,cm on the day of an overpass) but oscillates between them (\nMechRmseFarDisp\ against \nMechRmseFarCap\,cm one to eight days away) and is worse overall (NRMSE \nMechNrDisp\ against \nMechNrCap): a frequency that the revisit interval cannot constrain is a free parameter of the fit, not information.
-This is why the temporal cap carries most of the transfer gain (Sect.~\ref{sec:res-ablation}).
 
 \subsection{Deterministic verifier}
 Every reconstruction is scored by the same function, which returns a JSON package: normalised RMSE (NRMSE, RMSE divided by the truth standard deviation); the effective resolution $\lambda_x$, i.e. the wavelength at which the noise-to-signal ratio of isotropic spectra $\mathrm{PSD}(\hat\eta-\eta)/\mathrm{PSD}(\eta)$ reaches 0.5 \citep{ballarotta2019resolutions}; the correlation of relative vorticity $\zeta=gf^{-1}\nabla^2\eta$; the power excess above the observation Nyquist wavenumber (``high-$k$ overshoot'', dB); the ratio of RMSE far from and near observations (blind-zone ratio); and the three largest error patches labelled by Okubo--Weiss regime ($W=s_n^2+s_s^2-\zeta^2$; \citealp{okubo1970horizontal,weiss1991dynamics}).
@@ -54,20 +42,20 @@ Each window is observed with random points (0.5--10\%, Argo-like, plus a laborat
 The optimum $\sigma^\star$ is located by parabolic interpolation in $\log\sigma$.
 Candidate laws are fitted on family L and judged by their \emph{regret}, the relative NRMSE excess when using the predicted instead of the oracle $\sigma^\star$, on family L and on the held-out family S.
 
-\paragraph{Phase 2: zero-tuning transfer across latitude (RQ3).}
+\paragraph{Phase 2: transfer across latitude (RQ3).}
 We take daily SSH for 1 January--28 February 2015 from the HYCOM/NCODA 1/12$^\circ$ global reanalysis \citep{hycom2015} in three $1000\times1000$\,km boxes: subtropical Pacific (16$^\circ$N, 140$^\circ$W), Gulf Stream extension (37$^\circ$N, 55$^\circ$W) and Iceland Basin (54$^\circ$N, 30$^\circ$W), regridded to 8\,km.
 A three-satellite constellation with Jason-2, Sentinel-3A and SARAL ground-track geometry (cross-track spacing $S_{eq}\cos\phi$, repeat cycles of 10, 27 and 35 days) is simulated without noise.
 Every baseline (OI with Gaussian space--time covariance, FF, SIREN) may tune its hyper-parameters with oracle access to the truth of the Gulf Stream box only; the tuned values are then applied to the other two boxes, which is how a fixed configuration is used in practice.
 PG-FF never sees any truth.
 Because the constants of Eq.~(\ref{eq:rule}) come from static snapshots, we also report PG-FF-$\kappa$, in which all constants are multiplied by a single factor $\kappa$ selected on the Gulf Stream box with the same oracle access as the baselines; the physical inputs of the other boxes are then used unchanged.
-PG-FF-$\kappa$ thus spends one tuned scalar where FF and SIREN spend two and OI spends two.
+PG-FF-$\kappa$ thus tunes one scalar, each baseline two.
 Metrics are averaged over the central 40 days and over three seeds.
 
 \paragraph{Phase 3: benchmark and glider OSSE (RQ3, RQ4).}
 We use the 2020a SSH-mapping data challenge \citep{datachallenge2020a}: NATL60 SSH \citep{ajayi2020spatial} in the Gulf Stream region (33--43$^\circ$N, 65--55$^\circ$W) sampled by four nadir altimeters with instrument noise, evaluated on daily 1/20$^\circ$ maps from 22 October to 2 December 2012.
 On the same data, three gliders (0.3\,m\,s$^{-1}$, 15 days, one SSH sample every 4\,km with 1\,cm noise) are added.
 All sampling strategies share one greedy look-ahead path planner and differ only in the reward map it receives (Sect.~\ref{sec:agent}).
-Strategies are developed on four 2013 episodes (February, April, June and August) and evaluated once on three held-out episodes (the challenge window, late November 2012 and September 2013).
+Strategies are developed on four episodes starting on 1 February, April, June and August 2013 and evaluated once on three held-out episodes starting on 22 October 2012 (the start of the challenge window), 22 November 2012 and 1 September 2013.
 
 \paragraph{Phase 4: counterfactuals.}
 The $R_d$ of each HYCOM box is swapped for that of the others while everything else is kept; if the gain comes from the physical scale, performance must degrade in the direction predicted by Eq.~(\ref{eq:rule}).

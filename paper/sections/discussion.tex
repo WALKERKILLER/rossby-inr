@@ -3,32 +3,30 @@
 
 \paragraph{Envelope or geometric mean?}
 A Fourier-feature network with Gaussian bandwidth $\sigma$ behaves, to first order, like kernel regression with a stationary kernel of length $\sim1/\sigma$ \citep{tancik2020fourier}.
-Classical smoothing theory gives an optimal kernel length that shrinks with the data spacing as a power law whose exponent depends on the smoothness of the target, while the signal scale sets the prefactor; $\sqrt{R_d\Delta_{obs}}$ is the simplest length with both properties and no further constant.
+In kernel smoothing, the optimal kernel length shrinks with the data spacing as a power law whose exponent depends on the smoothness of the target, while the signal scale sets the prefactor \citep{wand1995kernel}; $\sqrt{R_d\Delta_{obs}}$ is the simplest length with both properties and no further constant.
 The envelope instead assumes that one of the two lengths is irrelevant in each regime, which the optima in Fig.~\ref{fig:scaling}c contradict.
-The held-out family settles the question in the laboratory, but only once both of its cases are in: a selection made on one held-out case would have kept the envelope.
-In the realistic transfer the two forms trade places between boxes (Sect.~\ref{sec:res-transfer}), so the choice of form matters less there than the single constant discussed next.
+In the realistic transfer the two forms trade places between boxes (Sect.~\ref{sec:res-transfer}), so there the form matters less than the single constant discussed below.
 
 \paragraph{Deformation radius or eddy scale?}
 Because $L_E/R_d$ varies only between \nLErdMin{} and \nLErdMax{} across our QG cases, the laboratory cannot tell $R_d$ and $L_E$ apart: the $L_E$ version of Eq.~(\ref{eq:geo}) collapses at least as well (coefficient of variation \nCvCLE\%).
-$R_d$ is nevertheless the useful input, because it is tabulated globally from hydrography while $L_E$ must itself be estimated from the field being mapped.
-The counterfactual swaps in Sect.~\ref{sec:res-transfer} test whether the realistic-ocean gain follows $R_d$.
+$R_d$ is nevertheless the practical input, because it is tabulated globally from hydrography while $L_E$ must itself be estimated from the field being mapped; separating the two requires QG runs in which $L_E/R_d$ is varied independently.
 
 \paragraph{From snapshots to space--time maps.}
 The constant fitted on snapshots is not the constant that is optimal for nadir altimetry, where each point is revisited only every 9--11 days and the field moves by several eddy diameters in between.
-This is the main limitation of the zero-tuning claim and the reason we report PG-FF-$\kappa$, which spends one tuned scalar where the baselines spend two.
-The ablations show what then transfers: mostly the temporal bandwidth set by the revisit interval, and to a lesser degree the spatial bandwidth set by $R_d$ and $\Delta_{obs}$.
+This is the main limitation of the zero-tuning claim.
+Once one factor $\kappa$ is calibrated, the ablations show what transfers: mostly the temporal bandwidth set by the revisit interval, and to a lesser degree the spatial bandwidth set by $R_d$ and $\Delta_{obs}$.
 In other words, with today's constellation the sampling geometry, which is exactly known, is a more useful prior for the bandwidth than the dynamics, which set the scale only where the data are dense enough to resolve it.
-A space--time QG calibration with the same constellation sampler would remove the need for $\kappa$; it requires daily QG output over long windows and is left for future work, as is a test with wide-swath (SWOT) data, for which $\Delta_{obs}$ drops below $R_d$ and the physics-limited branch should matter more.
+Two routes could remove the tuned factor: a space--time QG calibration with the same constellation sampler, or choosing $\kappa$ by withholding observed tracks, which needs no truth.
+Wide-swath (SWOT) data, for which $\Delta_{obs}$ drops below $R_d$, should make the physics-limited branch matter more.
 
 \paragraph{What the agent did and did not contribute.}
 In the glider experiment the loop did what a search procedure does: it climbed the development score, and with four development episodes it over-fitted them.
-The pre-registered human priors made the development score worse but transferred slightly better, which is the expected signature of a prior that encodes physics rather than the development set; the effect is, however, within the spread of random paths, and we do not claim it.
+The pre-registered human priors made the development score worse but transferred slightly better; the difference is within the spread of random paths and is not claimed.
 Across the project, the decisive changes (the revisit cap on $\sigma_t$, the geometric-mean alternative to the envelope, the $\kappa$ protocol, the SIREN normalisation, the deterministic glider score) were triggered by verifier outputs that contradicted the plan, and each is logged with the evidence that triggered it.
-The human contribution was concentrated in the pre-registered priors.
-This division is honest but asymmetric: a different human could have written different priors, and our design does not measure that variance.
+The human contribution was concentrated in the pre-registered priors; a different human could have written different priors, and our design does not measure that variance.
 
 \paragraph{Limitations.}
-The realistic test uses three boxes and one winter of the HYCOM reanalysis (the GLORYS reanalysis of the plan requires an account) and a noise-free constellation with idealised repeat-track geometry; the benchmark uses one region.
+The realistic test uses three boxes and one winter of the HYCOM reanalysis instead of the GLORYS reanalysis of the plan, and a noise-free constellation with idealised repeat-track geometry; the benchmark uses one region, and our implementation of its metrics is not the official one.
 All networks share one architecture and training budget, and their scores carry an optimisation noise of a few per cent that we average over only three seeds.
 The QG laboratory spans a narrow range of $L_E/R_d$, the held-out family has two cases, and the selection of the rule form depended on the order in which they became available.
 Finally, the ``human'' in the human--agent loop is a set of written priors; no human intervened during the experiments.

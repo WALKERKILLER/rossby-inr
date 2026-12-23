@@ -57,7 +57,7 @@ def figure2(day=20):
         zmax = np.percentile(np.abs(zt), 99)
         panels = [
             (tr - tr.mean(), "Truth $\\eta$", P.DIVERGING, vmax),
-            (pr["ff"] - tr.mean(), "FF (tuned@MID)", P.DIVERGING, vmax),
+            (pr["ff"] - tr.mean(), "FF (tuned at 37$^\\circ$N)", P.DIVERGING, vmax),
             (pr[BEST] - tr.mean(), "PG-FF-$\\kappa$", P.DIVERGING, vmax),
             (zt, "Truth $\\nabla^2\\eta$", P.DIVERGING, zmax),
             (
@@ -149,10 +149,10 @@ def table_transfer():
 
 
 PRETTY = {
-    "Rd frozen at MID": "$R_d$ frozen at MID value",
-    "sampling frozen at MID": "$\\Delta_{obs},\\Delta t_{obs},U_{rms}$ frozen at MID",
+    "Rd frozen at MID": "$R_d$ frozen at 37$^\\circ$N value",
+    "sampling frozen at MID": "$\\Delta_{obs},\\Delta t_{obs},U_{rms}$ frozen at 37$^\\circ$N",
     "geometric-mean law": "geometric-mean law (own $\\kappa$)",
-    "fixed sigma_t (tuned@MID)": "$\\sigma_t$ fixed (tuned at MID)",
+    "fixed sigma_t (tuned@MID)": "$\\sigma_t$ fixed (tuned at 37$^\\circ$N)",
     "sigma_t dispersion only": "$\\sigma_t$ without revisit cap",
     "power-law spectrum": "power-law frequency density",
     "+ Laplacian loss": "+ Laplacian penalty",
@@ -200,7 +200,7 @@ def figure3():
                     fontsize=5.5,
                     color="white" if abs(M[i, j]) > 0.6 * lim else P.INK,
                 )
-    short = ["LOW", "MID", "HIGH"]
+    short = ["16$^\\circ$N", "37$^\\circ$N", "54$^\\circ$N"]
     ax.set_xticks(range(M.shape[1]), [f"{s}" for s in short] * 2)
     for i in range(M.shape[0]):
         for j in range(M.shape[1]):

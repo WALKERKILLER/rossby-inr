@@ -1,7 +1,8 @@
 """Phase 3b (RQ4): fixed-budget glider OSSE on NATL60 with a verifier-grounded loop.
 
 Episodes: four development episodes in 2013 (truth used only for scoring by the verifier)
-and one held-out test episode starting 2012-10-22 (the data-challenge evaluation window).
+and three held-out test episodes starting 2012-10-22 (start of the data-challenge window),
+2012-11-22 and 2013-09-01.
 Usage:
   python scripts/phase3_glider.py --arm baselines --episodes dev|test
   python scripts/phase3_glider.py --arm agent_only --version v1 --episodes dev

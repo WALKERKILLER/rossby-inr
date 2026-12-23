@@ -176,6 +176,7 @@ def table_natl60():
         if lb and "\\middlehline" not in lines:
             lines.append("\\middlehline")
         name = m.replace(" [leaderboard]", "$^\\dagger$").replace(" (calibrated@MID)", "")
+        name = name.replace(" (tuned@MID)", "$^\\ast$")
         name = name.replace(" (ours)", "")
         name = name.replace("-geo-kappa", "-geo-$\\kappa$").replace("-kappa", "-$\\kappa$")
         cells = []
