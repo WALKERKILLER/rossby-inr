@@ -850,7 +850,7 @@ def build(T, N):
         y0 + 254,
         82,
         40,
-        t("<b>Agent</b><br>coding LLM", "<b>智能体</b><br>编程大模型"),
+        t("<b>Agent</b><br>LLM-driven", "<b>智能体</b><br>大模型驱动"),
         txt(13, align="left"),
     )
     D.vertex(
