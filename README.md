@@ -3,7 +3,7 @@
 **Rossby-radius-constrained Fourier-feature implicit neural representations (INRs) for sparse
 ocean reconstruction, with a verifier-grounded human–agent observation-design loop.**
 
-Course project for *AI and Physics* (ocean science track). The research design is in
+The research design is in
 [`docs/plan.md`](docs/plan.md); the literature check that validated and amended it is in
 [`docs/validation.md`](docs/validation.md). The compiled report is `paper/main.pdf`.
 
