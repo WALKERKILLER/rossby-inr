@@ -2,7 +2,7 @@
 
 Every thumbnail is drawn from project data (QG truth, Phase-1 sweeps, HYCOM, Phase-2/3 runs);
 text, equations and arrows are draw.io cells (MathJax), so the figure stays editable.
-Writes figures/drawio/method.drawio; export with
+Writes figures/drawio/method.drawio (``FIG_LANG=zh``: method-zh.drawio); export with
 ``drawio -x -f pdf --crop -o figures/drawio/method.pdf figures/drawio/method.drawio``.
 """
 
@@ -29,11 +29,12 @@ sys.path.insert(0, "scripts")
 from analyze_phase1 import KEYS, optimum  # noqa: E402
 from phase2_transfer import EVAL, load, observe  # noqa: E402
 
-OUT = Path("figures/drawio/method.drawio")
+OUT = Path("figures/drawio/method-zh.drawio" if P.ZH else "figures/drawio/method.drawio")
 ICONS = Path("figures/drawio/icons")
 RES = Path("results")
 DIV = P.DIVERGING
-SERIF = "Times New Roman"
+SERIF = "Times New Roman,Noto Serif CJK SC" if P.ZH else "Times New Roman"
+t = P.tr
 
 
 # ---------------------------------------------------------------- thumbnails
@@ -283,6 +284,9 @@ class Doc:
 
     def vertex(self, x, y, w, h, value="", style="", cid=None):
         cid = cid or self._id()
+        if P.ZH:  # Chinese is set upright: no synthetic italics
+            value = value.replace("<i>", "").replace("</i>", "")
+            style = style.replace("fontStyle=2;", "")
         self.cells.append(
             f'<mxCell id="{cid}" value="{escape(value)}" style="{style}" vertex="1" parent="1">'
             f'<mxGeometry x="{x}" y="{y}" width="{w}" height="{h}" as="geometry"/></mxCell>'
@@ -420,7 +424,10 @@ def build(T, N):
         W - 8,
         198,
         PURPLE,
-        "(a) Phase 1 &#8212; offline calibration on idealised two-layer QG turbulence",
+        t(
+            "(a) Phase 1 &#8212; offline calibration on idealised two-layer QG turbulence",
+            "(a) 阶段 1 &#8212; 在理想化两层准地转湍流上离线标定",
+        ),
     )
     xs = [18, 108, 198, 288]
     for x, rd in zip(xs, (10, 15, 25, 40), strict=True):
@@ -431,7 +438,10 @@ def build(T, N):
         146,
         352,
         34,
-        "truth \\(\\eta\\) (same 1000&#8201;km window): the eddy scale follows \\(R_d\\)",
+        t(
+            "truth \\(\\eta\\) (same 1000&#8201;km window): the eddy scale follows \\(R_d\\)",
+            "真值 \\(\\eta\\)（同一 1000&#8201;km 窗口）：涡旋尺度随 \\(R_d\\) 变化",
+        ),
         txt(12.5, P.MUTED, extra="fontStyle=2;"),
     )
     qg = D.vertex(374, 79, 1, 12, style="text;")
@@ -443,7 +453,10 @@ def build(T, N):
         152,
         190,
         34,
-        f"{N['n']} sparse-sampling cases: sweep \\(\\sigma\\), locate \\(\\sigma^\\ast\\)",
+        t(
+            f"{N['n']} sparse-sampling cases: sweep \\(\\sigma\\), locate \\(\\sigma^\\ast\\)",
+            f"{N['n']} 个采样案例：扫描 \\(\\sigma\\)，定位 \\(\\sigma^\\ast\\)",
+        ),
         txt(12.5, P.MUTED, extra="fontStyle=2;"),
     )
     lw = D.vertex(650, 36, 118, 98, style=img(T["law"]))
@@ -454,7 +467,10 @@ def build(T, N):
         152,
         170,
         34,
-        f"one law, all \\(R_d\\): CV of \\(C^\\ast\\) = {N['cv']:.0f}&#8201;%",
+        t(
+            f"one law, all \\(R_d\\): CV of \\(C^\\ast\\) = {N['cv']:.0f}&#8201;%",
+            f"单一定律：\\(C^\\ast\\) 跨 \\(R_d\\) 变异 {N['cv']:.0f}&#8201;%",
+        ),
         txt(12.5, P.MUTED, extra="fontStyle=2;"),
     )
     fz = D.vertex(
@@ -462,9 +478,13 @@ def build(T, N):
         40,
         170,
         118,
-        f"<b>Frozen constants</b><br>\\(\\alpha={N['alpha']:.3f},\\ \\beta={N['beta']:.3f}\\)"
+        t("<b>Frozen constants</b>", "<b>冻结常数</b>")
+        + f"<br>\\(\\alpha={N['alpha']:.3f},\\ \\beta={N['beta']:.3f}\\)"
         f"<br>\\(C={N['C']:.3f}\\)"
-        "<br><font color='#666666'><i>never refitted on ocean data</i></font>",
+        + t(
+            "<br><font color='#666666'><i>never refitted on ocean data</i></font>",
+            "<br><font color='#666666'><i>不在海洋数据上重新拟合</i></font>",
+        ),
         box("#FFFFFF", PURPLE, 1.8),
     )
     D.vertex(966, 46, 18, 18, style=img(icon("lock", PURPLE)))
@@ -473,9 +493,15 @@ def build(T, N):
         40,
         134,
         118,
-        "<b>Held-out QG</b><br>family S (\\(\\xi=3\\))<br>median regret<br>"
-        f"geo {N['geo']:.0f}&#8201;% &#183; min {N['min']:.0f}&#8201;%<br>"
-        "<font color='#666666'><i>selects the form</i></font>",
+        t(
+            "<b>Held-out QG</b><br>family S (\\(\\xi=3\\))<br>median regret<br>",
+            "<b>留出 QG</b><br>S 族（\\(\\xi=3\\)）<br>中位遗憾<br>",
+        )
+        + f"geo {N['geo']:.0f}&#8201;% &#183; min {N['min']:.0f}&#8201;%<br>"
+        + t(
+            "<font color='#666666'><i>selects the form</i></font>",
+            "<font color='#666666'><i>据此选定形式</i></font>",
+        ),
         box("#FFFFFF", P.MUTED, 1, "dashed=1;fontSize=13;"),
     )
     D.edge(qg, sw, ARROW)
@@ -485,14 +511,25 @@ def build(T, N):
 
     # ---------------- (b) priors --------------------------------------------
     y0 = 212
-    panel(D, 4, y0, 306, 532, BLUE, "(b) Physical priors &#8212; no access to the truth")
+    panel(
+        D,
+        4,
+        y0,
+        306,
+        532,
+        BLUE,
+        t("(b) Physical priors &#8212; no access to the truth", "(b) 物理先验 &#8212; 不接触真值"),
+    )
     c1 = D.vertex(14, y0 + 36, 286, 150, style=box("#FFFFFF", BLUE))
     D.vertex(
         22,
         y0 + 40,
         270,
         20,
-        "<b>Deformation radius</b> \\(R_d\\) &#8201;(atlas)",
+        t(
+            "<b>Deformation radius</b> \\(R_d\\) &#8201;(atlas)",
+            "<b>变形半径</b> \\(R_d\\)（图集）",
+        ),
         txt(14, align="left"),
     )
     D.vertex(20, y0 + 62, 274, 94, style=img(T["rdmap"], "#BBBBBB"))
@@ -505,21 +542,46 @@ def build(T, N):
         txt(12.5, P.MUTED),
     )
     c2 = D.vertex(14, y0 + 196, 286, 160, style=box("#FFFFFF", BLUE))
-    D.vertex(22, y0 + 200, 270, 20, "<b>Observation geometry</b>", txt(14, align="left"))
+    D.vertex(
+        22,
+        y0 + 200,
+        270,
+        20,
+        t("<b>Observation geometry</b>", "<b>观测几何</b>"),
+        txt(14, align="left"),
+    )
     D.vertex(22, y0 + 224, 118, 118, style=img(T["tracks"], "#BBBBBB"))
     D.vertex(
         146,
         y0 + 222,
         150,
         126,
-        "3-altimeter tracks,<br>10 days (colour = day)<br><br>"
-        "\\(\\Delta_{obs}\\) = 2 &#215; mean gap<br>\\(\\Delta t_{obs}\\) = revisit interval",
+        t(
+            "3-altimeter tracks,<br>10 days (colour = day)<br><br>"
+            "\\(\\Delta_{obs}\\) = 2 &#215; mean gap<br>\\(\\Delta t_{obs}\\) = revisit interval",
+            "3 颗高度计轨道，<br>10 天（颜色 = 日期）<br><br>"
+            "\\(\\Delta_{obs}\\) = 2 &#215; 平均间距<br>\\(\\Delta t_{obs}\\) = 重访间隔",
+        ),
         txt(13, align="left"),
     )
     c3 = D.vertex(14, y0 + 366, 286, 156, style=box("#FFFFFF", BLUE))
-    D.vertex(22, y0 + 370, 270, 20, "<b>Eddy velocity scale</b>", txt(14, align="left"))
+    D.vertex(
+        22,
+        y0 + 370,
+        270,
+        20,
+        t("<b>Eddy velocity scale</b>", "<b>涡旋速度尺度</b>"),
+        txt(14, align="left"),
+    )
     D.vertex(26, y0 + 396, 128, 90, style=img(T["slope"]))
-    D.vertex(26, y0 + 488, 128, 18, "along-track \\(\\eta(s)\\)", txt(12.5, P.MUTED))
+    D.vertex(
+        26,
+        y0 + 488,
+        128,
+        18,
+        t("along-track \\(\\eta(s)\\)", "沿轨 \\(\\eta(s)\\)"),
+        txt(12.5, P.MUTED),
+    )
     D.vertex(
         158,
         y0 + 398,
@@ -532,19 +594,37 @@ def build(T, N):
 
     # ---------------- (c) PG-FF INR ------------------------------------------
     x0 = 320
-    panel(D, x0, y0, 516, 532, RED, "(c) Physics-guided Fourier-feature INR (PG-FF)")
+    panel(
+        D,
+        x0,
+        y0,
+        516,
+        532,
+        RED,
+        t(
+            "(c) Physics-guided Fourier-feature INR (PG-FF)",
+            "(c) 物理引导的傅里叶特征 INR（PG-FF）",
+        ),
+    )
     rule = D.vertex(
         x0 + 12,
         y0 + 36,
         376,
         128,
-        "<b>Bandwidth rule</b> (min envelope | geometric mean)<br>"
-        "\\(\\sigma_x=\\min\\!\\big(\\tfrac{\\alpha}{R_d},\\tfrac{\\beta}{\\Delta_{obs}}\\big)"
+        t(
+            "<b>Bandwidth rule</b> (min envelope | geometric mean)<br>",
+            "<b>带宽规则</b>（min 包络 | 几何平均）<br>",
+        )
+        + "\\(\\sigma_x=\\min\\!\\big(\\tfrac{\\alpha}{R_d},\\tfrac{\\beta}{\\Delta_{obs}}\\big)"
         "\\ \\big|\\ \\tfrac{C}{\\sqrt{R_d\\Delta_{obs}}}\\)<br>"
         "\\(\\sigma_t=\\min\\!\\big(\\sigma_xU_{eff},\\tfrac{\\beta}{\\Delta t_{obs}}\\big)"
         "\\ \\big|\\ \\tfrac{C}{\\sqrt{(R_d/U_{eff})\\Delta t_{obs}}}\\)<br>"
-        "<div style='margin-top:6px'><font color='#666666'><i>all constants &#215; \\(\\kappa\\)"
-        " for PG-FF-\\(\\kappa\\)</i></font></div>",
+        + t(
+            "<div style='margin-top:6px'><font color='#666666'><i>"
+            "all constants &#215; \\(\\kappa\\) for PG-FF-\\(\\kappa\\)</i></font></div>",
+            "<div style='margin-top:6px'><font color='#666666'><i>PG-FF-\\(\\kappa\\)："
+            "全部常数乘以 \\(\\kappa\\)</i></font></div>",
+        ),
         box("#FFFFFF", RED, 2),
     )
     bs = D.vertex(x0 + 404, y0 + 40, 98, 98, style=img(T["bspec"]))
@@ -570,7 +650,7 @@ def build(T, N):
     D.vertex(x0 + 6, ny + 2, 50, 26, "\\(\\mathbf v\\)", txt(15))
     # Fourier-feature block
     ffb = D.vertex(x0 + 76, ny, 112, 186, style=box(TINT[RED], RED, 1.2))
-    D.vertex(x0 + 76, ny + 4, 112, 20, "<b>Fourier features</b>", txt(13))
+    D.vertex(x0 + 76, ny + 4, 112, 20, t("<b>Fourier features</b>", "<b>傅里叶特征</b>"), txt(13))
     for i in range(3):
         D.vertex(x0 + 92 + 10 * i, ny + 34 + 22 * i, 64, 64, style=img(T[f"wave{i}"], P.MUTED))
     D.vertex(
@@ -596,7 +676,7 @@ def build(T, N):
         y0 + 177,
         250,
         18,
-        "sample \\(\\mathbf B\\sim\\mathcal N\\big(0,"
+        t("sample ", "采样 ") + "\\(\\mathbf B\\sim\\mathcal N\\big(0,"
         "\\mathrm{diag}(\\sigma_x^2,\\sigma_x^2,\\sigma_t^2)\\big)\\)",
         txt(12.5, P.MUTED, extra="fontStyle=2;"),
     )
@@ -649,7 +729,14 @@ def build(T, N):
         "edgeStyle=none;html=1;endArrow=block;endFill=1;endSize=5;strokeWidth=1.1;"
         f"strokeColor={P.INK};exitX=1;exitY=0.7;entryX=0;entryY=0.4;",
     )
-    D.vertex(x0 + 418, ny + 188, 100, 18, "by autodiff", txt(12.5, P.MUTED, extra="fontStyle=2;"))
+    D.vertex(
+        x0 + 418,
+        ny + 188,
+        100,
+        18,
+        t("by autodiff", "自动微分"),
+        txt(12.5, P.MUTED, extra="fontStyle=2;"),
+    )
     # loss + training
     loss = D.vertex(
         x0 + 12,
@@ -658,7 +745,7 @@ def build(T, N):
         56,
         "\\(\\mathcal L(\\theta)=\\frac1N\\sum_i"
         "\\big(f_\\theta(\\gamma(\\mathbf v_i))-\\eta_i^{obs}\\big)^2\\)"
-        "&#8195;Adam, ensemble of 3&#8211;4 seeds",
+        + t("&#8195;Adam, ensemble of 3&#8211;4 seeds", "&#8195;Adam，3&#8211;4 个随机种子集成"),
         box("#FFFFFF", P.MUTED, 1),
     )
     D.edge(loss, outn, DASHED + "strokeColor=#888888;exitX=0.803;exitY=0;entryX=0.5;entryY=1;")
@@ -668,8 +755,12 @@ def build(T, N):
         ny + 280,
         492,
         42,
-        "applied unchanged to HYCOM 16&#176;N &#183; 37&#176;N &#183; 54&#176;N (Phase 2) "
-        "and the NATL60 SSH-mapping OSSE (Phase 3)",
+        t(
+            "applied unchanged to HYCOM 16&#176;N &#183; 37&#176;N &#183; 54&#176;N (Phase 2) "
+            "and the NATL60 SSH-mapping OSSE (Phase 3)",
+            "原样用于 HYCOM 16&#176;N &#183; 37&#176;N &#183; 54&#176;N（阶段 2）"
+            "与 NATL60 SSH 制图 OSSE（阶段 3）",
+        ),
         txt(12.5, P.MUTED, extra="fontStyle=2;"),
     )
     D.edge(
@@ -678,23 +769,50 @@ def build(T, N):
         ARROW + "exitX=0.5;exitY=1;entryX=0.88;entryY=0;",
         pts=[(905, 205), (x0 + 343, 205)],
     )
-    D.vertex(x0 + 352, 182, 140, 20, "\\(\\alpha,\\beta,C\\) (frozen)", txt(12.5, P.MUTED))
+    D.vertex(
+        x0 + 352,
+        182,
+        140,
+        20,
+        "\\(\\alpha,\\beta,C\\)" + t(" (frozen)", "（冻结）"),
+        txt(12.5, P.MUTED),
+    )
     for c, (ex, ey) in ((c1, (1, 0.35)), (c2, (1, 0.3)), (c3, (1, 0.3))):
         D.edge(c, rule, ARROW + f"exitX={ex};exitY={ey};entryX=0;entryY=0.5;")
 
     # ---------------- (d) human-agent loop -----------------------------------
     x1 = 846
-    panel(D, x1, y0, W - x1 - 4, 532, GREEN, "(d) Verifier-grounded human&#8211;agent loop")
+    panel(
+        D,
+        x1,
+        y0,
+        W - x1 - 4,
+        532,
+        GREEN,
+        t("(d) Verifier-grounded human&#8211;agent loop", "(d) 验证器驱动的人&#8211;智能体闭环"),
+    )
     ver = D.vertex(x1 + 10, y0 + 36, 290, 196, style=box("#FFFFFF", GREEN, 1.6))
     D.vertex(
-        x1 + 18, y0 + 40, 274, 20, "<b>Deterministic verifier</b> (JSON)", txt(14, align="left")
+        x1 + 18,
+        y0 + 40,
+        274,
+        20,
+        t("<b>Deterministic verifier</b> (JSON)", "<b>确定性验证器</b>（JSON）"),
+        txt(14, align="left"),
     )
     D.vertex(x1 + 22, y0 + 64, 126, 88, style=img(T["nsr"]))
     D.vertex(
         x1 + 20, y0 + 152, 130, 18, "NSR(\\(\\lambda\\)) \\(\\rightarrow\\lambda_x\\)", txt(12)
     )
     D.vertex(x1 + 196, y0 + 64, 90, 90, style=img(T["ow"], P.MUTED))
-    D.vertex(x1 + 162, y0 + 152, 130, 18, "Okubo&#8211;Weiss + hotspots", txt(12))
+    D.vertex(
+        x1 + 162,
+        y0 + 152,
+        130,
+        18,
+        t("Okubo&#8211;Weiss + hotspots", "Okubo&#8211;Weiss + 热点"),
+        txt(12),
+    )
     D.vertex(
         x1 + 18,
         y0 + 174,
@@ -706,24 +824,44 @@ def build(T, N):
     )
     hum = D.vertex(x1 + 10, y0 + 246, 138, 132, style=box(TINT[YELLOW], YELLOW, 1.4))
     avatar(D, x1 + 18, y0 + 254, BLUE, "psychology")
-    D.vertex(x1 + 64, y0 + 254, 82, 40, "<b>Human</b><br>expert priors", txt(13, align="left"))
+    D.vertex(
+        x1 + 64,
+        y0 + 254,
+        82,
+        40,
+        t("<b>Human</b><br>expert priors", "<b>人类</b><br>专家先验"),
+        txt(13, align="left"),
+    )
     D.vertex(
         x1 + 16,
         y0 + 302,
         128,
         74,
-        "\\(R_d\\)-scale spacing,<br>OW regimes,<br>glider kinematics,<br>approval",
+        t(
+            "\\(R_d\\)-scale spacing,<br>OW regimes,<br>glider kinematics,<br>approval",
+            "\\(R_d\\) 尺度间距，<br>OW 分区，<br>滑翔机运动学，<br>审批",
+        ),
         txt(12.5, P.MUTED, align="left", valign="top"),
     )
     ag = D.vertex(x1 + 162, y0 + 246, 138, 132, style=box(TINT[YELLOW], YELLOW, 1.4))
     avatar(D, x1 + 170, y0 + 254, "#2B2F36", "smart_toy")
-    D.vertex(x1 + 218, y0 + 254, 82, 40, "<b>Agent</b><br>coding LLM", txt(13, align="left"))
+    D.vertex(
+        x1 + 218,
+        y0 + 254,
+        82,
+        40,
+        t("<b>Agent</b><br>coding LLM", "<b>智能体</b><br>编程大模型"),
+        txt(13, align="left"),
+    )
     D.vertex(
         x1 + 168,
         y0 + 300,
         128,
         34,
-        "reads verifier JSON,<br>writes &amp; runs policies",
+        t(
+            "reads verifier JSON,<br>writes &amp; runs policies",
+            "读取验证器 JSON，<br>编写并运行策略",
+        ),
         txt(12.5, P.MUTED, align="left", valign="top"),
     )
     # any coding agent can fill the slot (Claude Code was used here); tools it drives below
@@ -738,13 +876,23 @@ def build(T, N):
         D.vertex(x1 + 172 + 25 * i, y0 + 362, 13, 13, style=img(icon(name, col)))
     gl = D.vertex(x1 + 10, y0 + 392, 290, 130, style=box("#FFFFFF", GREEN, 1.6))
     D.vertex(x1 + 18, y0 + 398, 110, 110, style=img(T["glider"], P.MUTED))
-    D.vertex(x1 + 136, y0 + 396, 160, 20, "<b>Glider deployment</b>", txt(13.5, align="left"))
+    D.vertex(
+        x1 + 136,
+        y0 + 396,
+        160,
+        20,
+        t("<b>Glider deployment</b>", "<b>滑翔机部署</b>"),
+        txt(13.5, align="left"),
+    )
     D.vertex(
         x1 + 136,
         y0 + 418,
         160,
         40,
-        "3 gliders &#215; 15 days,<br>fixed speed budget",
+        t(
+            "3 gliders &#215; 15 days,<br>fixed speed budget",
+            "3 台滑翔机 &#215; 15 天，<br>固定航速预算",
+        ),
         txt(12.5, P.MUTED, align="left", valign="top"),
     )
     D.vertex(x1 + 136, y0 + 462, 156, 52, "score = grad&#183;<br>&#160;(1 + max(OW,0))", CODE)
@@ -763,7 +911,10 @@ def build(T, N):
         746,
         500,
         22,
-        "new glider data join the observations &#8594; re-fit, re-verify (3 rounds per arm)",
+        t(
+            "new glider data join the observations &#8594; re-fit, re-verify (3 rounds per arm)",
+            "新的滑翔机数据并入观测 &#8594; 重新拟合、重新验证（每组 3 轮）",
+        ),
         txt(12.5, P.MUTED, extra="fontStyle=2;fillColor=#FFFFFF;"),
     )
     return D.xml(W, H)

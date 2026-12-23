@@ -1,0 +1,16 @@
+\section*{代码与数据可用性}
+全部代码、测试、持续集成流程、绘图脚本以及人–智能体决策记录均位于项目仓库（私有 GitHub 仓库 \texttt{rossby-inr}，可向作者索取）。
+所用数据均公开：HYCOM GOFS\,3.1 再分析（GLBv0.08/expt\_53.X，\url{https://www.hycom.org}）；\newcite{chelton1998rossby}（\url{https://ceoas.oregonstate.edu/rossby_radius}）与 \newcite{lacasce2020surface}（\url{https://doi.org/10.6084/m9.figshare.14336759}）的变形半径图集；2020a SSH 制图数据挑战赛 \cite{datachallenge2020a}。
+QG 真值场可由 \texttt{scripts/gen\_qg.py} 重新生成。
+
+\section*{作者贡献}
+作者在实验开始前于书面计划中确定了研究问题、物理先验（变形半径标度、Okubo--Weiss 分区、滑翔机约束）和验收标准。
+语言模型智能体（Anthropic 的 Claude）对照文献检查了计划，实现了求解器、网络、验证器和各项实验，执行实验、归因失败并起草了论文；智能体的每个决策都记录在 \texttt{logs/human\_agent\_trace.jsonl} 中。
+作者对最终内容负责。
+
+\section*{利益冲突}
+作者声明不存在利益冲突。
+
+\section*{致谢}
+感谢 HYCOM 联盟、D.~Chelton、J.~H.~LaCasce 与 S.~Groeskamp，以及 Ocean Data Challenges 的组织方（MEOM-IGE、CLS、Ocean Next）公开其数据。
+图表用 SciencePlots \cite{garrett2023scienceplots} 与 draw.io 绘制；图~\ref{fig:method} 中的图标来自 Material Symbols（Apache-2.0）、Simple Icons（CC0；Git 标志由 Jason Long 设计，CC BY 3.0）与 LobeHub Icons（MIT），各品牌标志归其所有者所有。

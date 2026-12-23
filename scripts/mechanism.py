@@ -138,7 +138,7 @@ def fig_mechanism():
     dx, dobs, rd = float(c["qg_dx"]), float(c["qg_dobs"]), float(c["qg_rd"])
     v = np.percentile(np.abs(f), 99)
     ax = fig.add_subplot(top[0, 0])
-    _map(ax, f, v, "(a) truth + tracks")
+    _map(ax, f, v, P.tr("(a) truth + tracks", "(a) 真值 + 轨道"))
     yy, xx = np.nonzero(mask)
     ax.scatter(xx, yy, s=0.15, color=P.INK, lw=0, alpha=0.6, rasterized=True)
     for k in range(3):
@@ -161,7 +161,7 @@ def fig_mechanism():
     k, pt = isotropic_psd(f, dx, periodic=False)
     lam = 2 * np.pi / k
     ok = lam < WIN * dx / 1.5
-    ax.loglog(lam[ok], pt[ok], color=P.INK, lw=1.6, label="truth")
+    ax.loglog(lam[ok], pt[ok], color=P.INK, lw=1.6, label=P.tr("truth", "真值"))
     for j in range(3):
         _, pp = isotropic_psd(pred[j], dx, periodic=False)
         ax.loglog(lam[ok], pp[ok], color=SIG_COLORS[j], lw=1.6 if j == 1 else 1.1, label=LABELS[j])
@@ -173,9 +173,9 @@ def fig_mechanism():
         )
     ax.invert_xaxis()
     ax.set(
-        xlabel="wavelength (km)",
+        xlabel=P.tr("wavelength (km)", "波长 (km)"),
         ylabel="PSD",
-        title="(e) spectra; $\\blacktriangledown$ $1/\\sigma$",
+        title=P.tr("(e) spectra; ", "(e) 功率谱；") + "$\\blacktriangledown$ $1/\\sigma$",
     )
     ax.set_ylim(top=pt[ok].max() * 6)
     ax.legend(frameon=False, fontsize=6, loc="lower left", handlelength=1.2)
@@ -186,9 +186,9 @@ def fig_mechanism():
     ext = [x[0], x[-1], days[0], days[-1]]
     vh = np.percentile(np.abs(tr - tr.mean()), 99)
     hov = [
-        (tr, "(f) truth"),
-        (c["hov_disp"], "(g) dispersion-only $\\sigma_t$"),
-        (c["hov_cap"], "(h) revisit-capped $\\sigma_t$"),
+        (tr, P.tr("(f) truth", "(f) 真值")),
+        (c["hov_disp"], P.tr("(g) dispersion-only $\\sigma_t$", "(g) 仅频散 $\\sigma_t$")),
+        (c["hov_cap"], P.tr("(h) revisit-capped $\\sigma_t$", "(h) 重访上限 $\\sigma_t$")),
     ]
     tt, xx = np.nonzero(c["hov_seen"])
     for k, (a, title) in enumerate(hov):
@@ -209,7 +209,7 @@ def fig_mechanism():
         ax.set_xlim(x[0], x[-1])
         ax.set_xlabel("$x$ (km)")
         if k == 0:
-            ax.set_ylabel("day (2015)")
+            ax.set_ylabel(P.tr("day (2015)", "2015 年积日"))
         else:
             ax.set_yticklabels([])
         for sp, col in ((1, DISP), (2, CAP)):
@@ -219,7 +219,10 @@ def fig_mechanism():
                     s_.set_linewidth(1.4)
     ax = fig.add_subplot(bot[0, 5])
     b = c["t_bins"]
-    for tag, col, lab in (("disp", DISP, "dispersion only"), ("cap", CAP, "revisit-capped")):
+    for tag, col, lab in (
+        ("disp", DISP, P.tr("dispersion only", "仅频散")),
+        ("cap", CAP, P.tr("revisit-capped", "重访上限")),
+    ):
         ax.plot(
             b,
             100 * c[f"t_rmse_{tag}"],
@@ -230,9 +233,9 @@ def fig_mechanism():
             label=f"{lab}: NRMSE {float(c[f't_nrmse_{tag}']):.2f}",
         )
     ax.set(
-        xlabel="days to nearest overpass",
+        xlabel=P.tr("days to nearest overpass", "距最近过境的天数"),
         ylabel="RMSE (cm)",
-        title="(i) error vs time to the nearest overpass",
+        title=P.tr("(i) error vs time to the nearest overpass", "(i) 误差随距最近过境时间的变化"),
     )
     ax.legend(frameon=False, fontsize=6, loc="lower right")
     P.save(fig, "fig_mechanism")
@@ -275,10 +278,18 @@ def fig_policy(D_dev=123, D_test=21):
     v = np.percentile(np.abs(e), 99)
     R, _ = HUMAN_AGENT["v2"](dict(f) | {"rd": rd})
     panels = [
-        (e, "(a) $\\hat\\eta$ (4-member mean)", dict(cmap=P.DIVERGING, vmin=-v, vmax=v)),
+        (
+            e,
+            P.tr("(a) $\\hat\\eta$ (4-member mean)", "(a) $\\hat\\eta$（4 成员均值）"),
+            dict(cmap=P.DIVERGING, vmin=-v, vmax=v),
+        ),
         (_pos(f["grad"]), "(b) $|\\nabla\\hat\\eta|$", dict(cmap="Blues", vmin=0, vmax=1)),
-        (_pos(np.maximum(f["ow"], 0)), "(c) $W^+$ (strain)", dict(cmap="Reds", vmin=0, vmax=1)),
-        (R, "(d) reward $R$", dict(cmap="magma")),
+        (
+            _pos(np.maximum(f["ow"], 0)),
+            P.tr("(c) $W^+$ (strain)", "(c) $W^+$（应变）"),
+            dict(cmap="Reds", vmin=0, vmax=1),
+        ),
+        (R, P.tr("(d) reward $R$", "(d) 奖励 $R$"), dict(cmap="magma")),
     ]
     axs = []
     for k, (a_, title, kw) in enumerate(panels):
@@ -291,7 +302,7 @@ def fig_policy(D_dev=123, D_test=21):
     ax.imshow(R, cmap="magma", alpha=0.55, origin="lower", interpolation="bilinear")
     draw_paths(ax, paths(D_test, "human_agent_v2"), P.METHOD_COLORS["Human+Agent"])
     ax.set(xticks=[], yticks=[], xlim=(0, 199), ylim=(0, 199))
-    ax.set_title("(e) planned paths", fontsize=7)
+    ax.set_title(P.tr("(e) planned paths", "(e) 规划路径"), fontsize=7)
     axs.append(ax)
     ax = fig.add_subplot(gs[0, 5])
     ax.imshow(f["gap"], origin="lower", cmap="Greys", interpolation="bilinear")
@@ -304,7 +315,7 @@ def fig_policy(D_dev=123, D_test=21):
         alpha=0.55,
     )
     ax.set(xticks=[], yticks=[])
-    ax.set_title("(f) scoring: blind zone", fontsize=7)
+    ax.set_title(P.tr("(f) scoring: blind zone", "(f) 评分：盲区"), fontsize=7)
     for a0, a1, op in zip(
         axs[:4], axs[1:5], ["$\\nabla$", "$\\times$", "$=$", "$\\rightarrow$"], strict=True
     ):
@@ -322,8 +333,12 @@ def fig_policy(D_dev=123, D_test=21):
         0.5,
         0.515,
         "$R=\\mathrm{pos}(|\\nabla\\hat\\eta|)\\,\\big(1+\\mathrm{pos}(W^+)\\big)$"
-        " (human+agent v2); greedy look-ahead planner, gliders $\\geq 2R_d$ apart, "
-        "0.3 m s$^{-1}$, 15 days; gain = blind-zone RMSE reduction of the OI analysis",
+        + P.tr(
+            " (human+agent v2); greedy look-ahead planner, gliders $\\geq 2R_d$ apart, "
+            "0.3 m s$^{-1}$, 15 days; gain = blind-zone RMSE reduction of the OI analysis",
+            "（人类 + 智能体 v2）；贪心前瞻规划，滑翔机间距 $\\geq 2R_d$，"
+            "0.3 m s$^{-1}$，15 天；增益 = OI 分析在盲区的 RMSE 降幅",
+        ),
         ha="center",
         fontsize=6.8,
         color=P.MUTED,
@@ -343,19 +358,23 @@ def fig_policy(D_dev=123, D_test=21):
         ax.imshow(R, cmap="magma", alpha=0.6, origin="lower", interpolation="bilinear")
         col = P.METHOD_COLORS["Human+Agent" if arm == "human_agent" else "Agent only"]
         draw_paths(ax, paths(D_dev, f"{arm}_{ver}"), col)
-        name = "H+A" if arm == "human_agent" else "Agent"
+        name = P.tr("H+A", "人机") if arm == "human_agent" else P.tr("Agent", "智能体")
         pol = f"{arm}:{ver}"
         ax.set(xticks=[], yticks=[], xlim=(0, 199), ylim=(0, 199))
         ax.set_title(f"({'ghijk'[k]}) {name} {ver}: {gain(pol):+.1f}\\%", fontsize=7)
     ax = fig.add_subplot(gs[1, 5])
     ax.set_axis_off()
     txt = (
-        "dev.\\ blind-zone gain\n"
-        f"Random {gain('Random'):+.1f}\\%\n"
-        f"Max-grad. {gain('Max-gradient'):+.1f}\\%\n\n"
-        "held-out test\n"
-        f"H+A v2 {gain('human_agent:v2', 'test'):+.1f}\\%\n"
-        f"Agent v2 {gain('agent_only:v2', 'test'):+.1f}\\%"
+        P.tr("dev.\\ blind-zone gain\n", "开发集盲区增益\n")
+        + P.tr("Random", "随机")
+        + f" {gain('Random'):+.1f}\\%\n"
+        + P.tr("Max-grad.", "最大梯度")
+        + f" {gain('Max-gradient'):+.1f}\\%\n\n"
+        + P.tr("held-out test\n", "留出测试集\n")
+        + P.tr("H+A", "人机")
+        + f" v2 {gain('human_agent:v2', 'test'):+.1f}\\%\n"
+        + P.tr("Agent", "智能体")
+        + f" v2 {gain('agent_only:v2', 'test'):+.1f}\\%"
     )
     ax.text(
         0.02,

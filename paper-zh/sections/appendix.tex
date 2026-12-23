@@ -1,0 +1,26 @@
+\appendix
+\section{两层 QG 求解器及其验证}
+\label{app:qg}
+模式积分方程
+\begin{equation}
+  \partial_t q_i + J(\psi_i,q_i) + U_i\partial_x q_i + Q_{y,i}\,\partial_x\psi_i = -\delta_{i2}\,r_{ek}\nabla^2\psi_2,
+\end{equation}
+其中 $q_1=\nabla^2\psi_1+F_1(\psi_2-\psi_1)$，$q_2=\nabla^2\psi_2+F_2(\psi_1-\psi_2)$，$F_1=R_d^{-2}(1+\delta)^{-1}$，$F_2=\delta F_1$，$Q_{y,1}=\beta+F_1(U_1-U_2)$，$Q_{y,2}=\beta-F_2(U_1-U_2)$，与 pyqg 相同 \cite{pyqg}。
+平流项以通量形式用伪谱法计算，时间积分采用三阶 Adams--Bashforth 格式，小尺度由 pyqg 的指数滤波器去除（截断波数 $0.65\pi/\Delta x$，滤波因子 23.6）。
+当平流 CFL 数超过 0.3 时，时间步长减半。
+单元测试检查：(i) 位涡反演精确到 $10^{-10}$；(ii) 无强迫、无耗散时，总能量 $E=\sum_i \frac{H_i}{H}\frac12|\nabla\psi_i|^2+\frac{H_1}{H}\frac{F_1}{2}(\psi_1-\psi_2)^2$ 在 300 步内守恒到 $10^{-4}$；(iii) 单个不稳定模态的增长率与线性化两层问题的特征值相差在 3\% 以内；(iv) CPU 与 GPU 的结果一致到 $10^{-6}$。
+SSH 由 $\eta=f_0\psi_1/g$ 诊断得到。
+
+\section{观测系统}
+\label{app:obs}
+随机点掩膜按固定比例无放回地抽取格点。
+轨迹掩膜由两组倾角为 $\pm60^\circ$、带随机偏移的平行线构成；格点中心与某条线的距离不超过半个格距即视为被观测。
+HYCOM 星座对每颗卫星使用完整重复网格的跨轨间距 $S_{eq}\cos\phi_0$（Jason-2：315\,km，10 天；Sentinel-3A：104\,km，27 天；SARAL：80\,km，35 天），升轨和降轨相对正北的航向角为 $\arcsin(|\cos i|/\cos\phi_0)$，第 $j$ 条轨迹在日期与 $j s+\varphi$ 模重复周期同余时被访问，子周期偏移 $s=3,7,11$。
+滑翔机使用第~\ref{sec:agent}~节的共享规划器：步长 8\,km，转向限制在 $\pm45^\circ$ 以内，前瞻射线长 60\,km，已访问区域的奖励在由策略设定的半径内被抑制，并与区域边界保持 20\,km 的距离。
+
+\section{实现细节}
+\label{app:impl}
+所有网络在单块 RTX\,4060 笔记本 GPU（8\,GB）上以 float32 训练，矩阵乘法使用 TF32。
+傅里叶相位 $2\pi\mathbf B\mathbf v$ 可达 $O(10^2)$\,rad，因此始终以 float32 计算，半精度会把它量化到约 0.25\,rad。
+SIREN 使用 $\omega_0=30$、\newcite{sitzmann2020siren} 的初始化、学习率为 $10^{-4}$ 的 Adam，以及使第一层频率标准差等于 $\sigma$ 的输入缩放，从而其带宽可与傅里叶特征直接比较。
+OI 使用可分离的高斯协方差，相对噪声方差为 $10^{-2}$（阶段~2）或 $5\times10^{-2}$（含噪声的 NATL60 数据）。

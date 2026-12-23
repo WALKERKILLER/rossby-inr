@@ -185,11 +185,16 @@ def figure1(df, opt, alpha, beta, C, table, test):
     ax[0, 0].set(
         xscale="log",
         yscale="log",
-        xlabel=r"bandwidth $\sigma$ (cycles km$^{-1}$)",
+        xlabel=P.tr(r"bandwidth $\sigma$ (cycles km$^{-1}$)", r"带宽 $\sigma$ (周/km)"),
         ylabel="NRMSE",
-        title=r"(a) raw sweep, 10\% random points",
+        title=P.tr(r"(a) raw sweep, 10\% random points", r"(a) 原始扫描：10\% 随机点"),
     )
-    ax[0, 1].set(xscale="log", yscale="log", xlabel=r"$\sigma R_d$", title=r"(b) rescaled by $R_d$")
+    ax[0, 1].set(
+        xscale="log",
+        yscale="log",
+        xlabel=r"$\sigma R_d$",
+        title=P.tr(r"(b) rescaled by $R_d$", r"(b) 以 $R_d$ 归一化"),
+    )
     ax[0, 0].legend(frameon=False)
     # (c) envelope collapse
     a = ax[1, 0]
@@ -234,14 +239,16 @@ def figure1(df, opt, alpha, beta, C, table, test):
             marker="x",
             color=P.MUTED,
             lw=0.8,
-            label="family S (held out)",
+            label=P.tr("family S (held out)", "S 族（留出）"),
         )
     a.set(
         xscale="log",
         yscale="log",
         xlabel=r"$\Delta_{obs}/R_d$",
         ylabel=r"$\sigma^\star R_d$",
-        title=r"(c) one law for all $R_d$ and samplings",
+        title=P.tr(
+            r"(c) one law for all $R_d$ and samplings", r"(c) 一条定律覆盖全部 $R_d$ 与采样"
+        ),
     )
     for axis, ticks in ((a.xaxis, [0.2, 0.5, 1, 2, 5]), (a.yaxis, [0.03, 0.05, 0.1, 0.2])):
         axis.set_major_locator(mticker.FixedLocator(ticks))
@@ -266,7 +273,7 @@ def figure1(df, opt, alpha, beta, C, table, test):
         [100 * t["median_regret"] for t in table],
         height=0.34,
         color=P.INK,
-        label="family L (fit)",
+        label=P.tr("family L (fit)", "L 族（拟合）"),
     )
     if test is not None:
         a.barh(
@@ -274,11 +281,17 @@ def figure1(df, opt, alpha, beta, C, table, test):
             [100 * t["S_median_regret"] for t in table],
             height=0.34,
             color=P.TOL_BRIGHT[6],
-            label="family S (held out)",
+            label=P.tr("family S (held out)", "S 族（留出）"),
         )
     a.set_yticks(yv, [lab[n] for n in names])
     a.invert_yaxis()
-    a.set(xlabel=r"median regret vs oracle $\sigma^\star$ (\%)", title="(d) zero-tuning regret")
+    a.set(
+        xlabel=P.tr(
+            r"median regret vs oracle $\sigma^\star$ (\%)",
+            r"相对最优 $\sigma^\star$ 的中位遗憾 (\%)",
+        ),
+        title=P.tr("(d) zero-tuning regret", "(d) 零调参遗憾"),
+    )
     a.legend(frameon=False, loc="lower right")
     fig.tight_layout()
     P.save(fig, "fig1_scaling")

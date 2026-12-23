@@ -17,6 +17,15 @@ paper/*.fls
 paper/*.fdb_latexmk
 paper/*.synctex.gz
 paper/*.toc
+paper-zh/*.aux
+paper-zh/*.log
+paper-zh/*.out
+paper-zh/*.bbl
+paper-zh/*.blg
+paper-zh/*.fls
+paper-zh/*.fdb_latexmk
+paper-zh/*.xdv
+paper-zh/*.synctex.gz
 logs/run/
 figures/drawio/_preview*
 results/runs_glider/

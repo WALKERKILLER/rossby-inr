@@ -13,6 +13,18 @@ from rossby_inr import plotting as P
 
 RES = Path("results")
 LABEL = {"Random": "Random", "Max-gradient": "Max-gradient", "Max-variance": "Max-variance"}
+ZH_NAMES = {
+    "Random": "随机",
+    "Max-gradient": "最大梯度",
+    "Max-variance": "最大方差",
+    "Agent only": "仅智能体",
+    "Human+Agent": "人类 + 智能体",
+}
+
+
+def disp(lab):
+    """Display name of a strategy (colours stay keyed by the English name)."""
+    return P.tr(lab, ZH_NAMES.get(lab, lab))
 
 
 def label(policy):
@@ -73,7 +85,11 @@ def figure4(test_D=21, chosen=None):
                 lw=1.3,
                 color=P.METHOD_COLORS[label(pol)],
             )
-    ax.set(xticks=[], yticks=[], title=f"(a) test day {test_D}: paths on $W$")
+    ax.set(
+        xticks=[],
+        yticks=[],
+        title=P.tr(f"(a) test day {test_D}: paths on $W$", f"(a) 测试日 {test_D}：$W$ 上的路径"),
+    )
     # (b) gains per strategy (dev mean +- sd, test marker)
     ax = fig.add_subplot(gs[0, 1])
     order = ["Random", "Max-gradient", "Max-variance", "Agent only", "Human+Agent"]
@@ -98,10 +114,15 @@ def figure4(test_D=21, chosen=None):
             error_kw={"lw": 0.6, "ecolor": P.MUTED},
         )
         ax.plot(np.mean(tst), i, marker="D", color=P.INK, ms=3.5, lw=0)
-    ax.set_yticks(range(len(order)), order)
+    ax.set_yticks(range(len(order)), [disp(o) for o in order])
     ax.invert_yaxis()
     ax.axvline(0, color=P.MUTED, lw=0.6)
-    ax.set(xlabel="blind-zone RMSE reduction (\\%)", title="(b) dev (bars) and test ($\\diamond$)")
+    ax.set(
+        xlabel=P.tr("blind-zone RMSE reduction (\\%)", "盲区 RMSE 降幅 (\\%)"),
+        title=P.tr(
+            "(b) dev (bars) and test ($\\diamond$)", "(b) 开发集（柱）与测试集（$\\diamond$）"
+        ),
+    )
     # (c) development rounds of the two agent arms
     ax = fig.add_subplot(gs[0, 2])
     for arm, lab in (("agent_only", "Agent only"), ("human_agent", "Human+Agent")):
@@ -121,7 +142,7 @@ def figure4(test_D=21, chosen=None):
             )
             for v in vers
         ]
-        ax.plot(range(len(ys)), ys, marker="o", color=P.METHOD_COLORS[lab], label=lab)
+        ax.plot(range(len(ys)), ys, marker="o", color=P.METHOD_COLORS[lab], label=disp(lab))
     for lab, ls in (("Max-gradient", "--"), ("Random", ":")):
         v = [
             r["blind_rmse_gain_pct"]
@@ -135,7 +156,7 @@ def figure4(test_D=21, chosen=None):
         ax.text(
             2.0 if right else 0.0,
             m + (0.03 if right else -0.03),
-            f"{lab} (dev)",
+            P.tr(f"{lab} (dev)", f"{disp(lab)}（开发集）"),
             ha="right" if right else "left",
             va="bottom" if right else "top",
             fontsize=6,
@@ -143,9 +164,9 @@ def figure4(test_D=21, chosen=None):
         )
     ax.set_xticks([0, 1, 2], ["v0", "v1", "v2"])
     ax.set(
-        xlabel="development round",
-        ylabel="dev blind-zone gain (\\%)",
-        title="(c) verifier-grounded rounds",
+        xlabel=P.tr("development round", "开发轮次"),
+        ylabel=P.tr("dev blind-zone gain (\\%)", "开发集盲区增益 (\\%)"),
+        title=P.tr("(c) verifier-grounded rounds", "(c) 验证器驱动的迭代"),
     )
     ax.legend(frameon=False, loc="lower right", bbox_to_anchor=(1.0, 0.1), fontsize=6)
     P.save(fig, "fig4_glider")
@@ -179,6 +200,8 @@ def table_natl60():
         name = name.replace(" (tuned@MID)", "$^\\ast$")
         name = name.replace(" (ours)", "")
         name = name.replace("-geo-kappa", "-geo-$\\kappa$").replace("-kappa", "-$\\kappa$")
+        name = name.replace("baseline OI", P.tr("baseline OI", "基线 OI"))
+        name = name.replace(" 4 nadirs", P.tr(" 4 nadirs", "（4 颗高度计）"))
         cells = []
         for k, fmt in (
             ("mu_rmse", "{:.3f}"),
@@ -189,9 +212,10 @@ def table_natl60():
             top = not lb and txt == fmt.format(best[k])  # ties at the printed precision
             cells.append(f"\\textbf{{{txt}}}" if top else txt)
         lines.append(f"{name} & " + " & ".join(cells) + r" \\")
-    Path("paper/tables").mkdir(parents=True, exist_ok=True)
+    out = Path("paper-zh/tables" if P.ZH else "paper/tables")
+    out.mkdir(parents=True, exist_ok=True)
     lines.append(r"\bottomhline")  # inside the file: \noalign must follow a row directly
-    Path("paper/tables/natl60.tex").write_text("\n".join(lines) + "\n")
+    (out / "natl60.tex").write_text("\n".join(lines) + "\n")
 
 
 if __name__ == "__main__":

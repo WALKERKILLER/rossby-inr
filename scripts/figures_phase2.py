@@ -17,10 +17,11 @@ from phase2_transfer import EVAL, REGIONS, load, observe  # noqa: E402
 
 RUNS = Path("results/runs")
 NAMES = {
-    "LOW_16N": "16$^\\circ$N Pacific",
-    "MID_37N": "37$^\\circ$N Gulf Stream",
-    "HIGH_54N": "54$^\\circ$N Iceland Basin",
+    "LOW_16N": P.tr("16$^\\circ$N Pacific", "16$^\\circ$N 太平洋"),
+    "MID_37N": P.tr("37$^\\circ$N Gulf Stream", "37$^\\circ$N 湾流"),
+    "HIGH_54N": P.tr("54$^\\circ$N Iceland Basin", "54$^\\circ$N 冰岛海盆"),
 }
+TABLES = Path("paper-zh/tables" if P.ZH else "paper/tables")
 METHODS = [
     ("oi", "OI", "OI (tuned@MID)"),
     ("ff", "FF", "FF (tuned@MID)"),
@@ -56,10 +57,15 @@ def figure2(day=20):
         zt = laplacian(tr, dx, periodic=False)
         zmax = np.percentile(np.abs(zt), 99)
         panels = [
-            (tr - tr.mean(), "Truth $\\eta$", P.DIVERGING, vmax),
-            (pr["ff"] - tr.mean(), "FF (tuned at 37$^\\circ$N)", P.DIVERGING, vmax),
+            (tr - tr.mean(), P.tr("Truth $\\eta$", "真值 $\\eta$"), P.DIVERGING, vmax),
+            (
+                pr["ff"] - tr.mean(),
+                P.tr("FF (tuned at 37$^\\circ$N)", "FF（37$^\\circ$N 调参）"),
+                P.DIVERGING,
+                vmax,
+            ),
             (pr[BEST] - tr.mean(), "PG-FF-$\\kappa$", P.DIVERGING, vmax),
-            (zt, "Truth $\\nabla^2\\eta$", P.DIVERGING, zmax),
+            (zt, P.tr("Truth $\\nabla^2\\eta$", "真值 $\\nabla^2\\eta$"), P.DIVERGING, zmax),
             (
                 laplacian(pr[BEST], dx, periodic=False),
                 "PG-FF-$\\kappa$ $\\nabla^2\\eta$",
@@ -72,7 +78,15 @@ def figure2(day=20):
             ax.imshow(f, origin="lower", cmap=cmap, vmin=-vm, vmax=vm, extent=ext)
             if j == 0:
                 yy, xx = np.nonzero(win)
-                ax.scatter((xx + 0.5) * dx, (yy + 0.5) * dx, s=0.05, c=P.INK, lw=0, alpha=0.5)
+                ax.scatter(
+                    (xx + 0.5) * dx,
+                    (yy + 0.5) * dx,
+                    s=0.05,
+                    c=P.INK,
+                    lw=0,
+                    alpha=0.5,
+                    rasterized=P.ZH,  # too many points for the XeLaTeX (pgf) path
+                )
                 ax.set_ylabel(NAMES[reg] + "\n$y$ (km)")
             else:
                 ax.set_yticklabels([])
@@ -108,7 +122,7 @@ def figure2(day=20):
             ax.set_title("NSR$(\\lambda)$")
             ax.legend(frameon=False, loc="lower left", fontsize=6)
         if i == 2:
-            ax.set_xlabel("wavelength (km)")
+            ax.set_xlabel(P.tr("wavelength (km)", "波长 (km)"))
         else:
             ax.set_xticklabels([])
     P.save(fig, "fig2_transfer")
@@ -143,9 +157,9 @@ def table_transfer():
             lines.append(f"{first} & {lab} & " + " & ".join(cells) + r" \\")
         if reg != REGIONS[-1]:
             lines.append(r"\middlehline")
-    Path("paper/tables").mkdir(parents=True, exist_ok=True)
+    TABLES.mkdir(parents=True, exist_ok=True)
     lines.append(r"\bottomhline")  # inside the file: \noalign must follow a row directly
-    Path("paper/tables/transfer.tex").write_text("\n".join(lines) + "\n")
+    (TABLES / "transfer.tex").write_text("\n".join(lines) + "\n")
 
 
 PRETTY = {
@@ -158,6 +172,17 @@ PRETTY = {
     "+ Laplacian loss": "+ Laplacian penalty",
     "Rd = LaCasce surface mode": "$R_d$ of LaCasce \\& Groeskamp",
     "Rd swapped": "$R_d$ of another box (worst)",
+}
+PRETTY_ZH = {
+    "Rd frozen at MID": "$R_d$ 固定为 37$^\\circ$N 值",
+    "sampling frozen at MID": "$\\Delta_{obs},\\Delta t_{obs},U_{rms}$ 固定为 37$^\\circ$N 值",
+    "geometric-mean law": "几何平均律（各自 $\\kappa$）",
+    "fixed sigma_t (tuned@MID)": "$\\sigma_t$ 固定（37$^\\circ$N 调参）",
+    "sigma_t dispersion only": "$\\sigma_t$ 去掉重访上限",
+    "power-law spectrum": "幂律频率密度",
+    "+ Laplacian loss": "+ 拉普拉斯惩罚",
+    "Rd = LaCasce surface mode": "$R_d$ 取 LaCasce \\& Groeskamp",
+    "Rd swapped": "$R_d$ 取另一海区（最差）",
 }
 
 
@@ -206,7 +231,8 @@ def figure3():
         for j in range(M.shape[1]):
             if not np.isfinite(M[i, j]):
                 ax.text(j, i, "--", ha="center", va="center", fontsize=5.5, color=P.MUTED)
-    ax.set_yticks(range(len(names)), [PRETTY.get(n, n) for n in names], fontsize=6.5)
+    pretty = PRETTY_ZH if P.ZH else PRETTY
+    ax.set_yticks(range(len(names)), [pretty.get(n, n) for n in names], fontsize=6.5)
     ax.tick_params(axis="x", labelsize=6.5)
     ax.minorticks_off()
     ax.axvline(2.5, color="white", lw=2)

@@ -5,7 +5,8 @@ ocean reconstruction, with a verifier-grounded human–agent observation-design 
 
 The research design is in
 [`docs/plan.md`](docs/plan.md); the literature check that validated and amended it is in
-[`docs/validation.md`](docs/validation.md). The compiled report is `paper/main.pdf`.
+[`docs/validation.md`](docs/validation.md). The compiled report is `paper/main.pdf`; a Chinese
+version in the CCL 2025 Chinese template is `paper-zh/main.pdf`.
 
 ## Core idea
 
@@ -53,7 +54,9 @@ one factor kappa chosen on the 37N tuning box with the same oracle access as the
 | `scripts/` | one script per experiment phase (see below) |
 | `tests/` | unit + physics tests (energy conservation, analytic baroclinic growth rate, …) |
 | `paper/` | LaTeX report (Copernicus *Ocean Science* class) |
-| `figures/drawio/` | schematic sources (draw.io) |
+| `paper-zh/` | Chinese report (CCL 2025 Chinese template, XeLaTeX); shares numbers and bibliography with `paper/` |
+| `figures/drawio/` | schematic sources (draw.io; `*-zh` = Chinese) |
+| `figures/generated-zh/` | the generated figures with Chinese labels |
 | `logs/human_agent_trace.jsonl` | auditable human–agent loop trace |
 
 ## Reproduce
@@ -81,6 +84,12 @@ uv run python scripts/make_numbers.py                          # paper/generated
 uv run python scripts/schematic.py                             # method schematic (draw.io source)
 xvfb-run -a drawio -x -f pdf --crop -o figures/drawio/method.pdf figures/drawio/method.drawio
 make -C paper                                                  # report
+# Chinese report: the same figures with Chinese labels (typeset by XeLaTeX with Noto CJK)
+for s in analyze_phase1.py figures_phase2.py figures_phase3.py "mechanism.py mechanism policy" schematic.py; do
+  FIG_LANG=zh uv run python scripts/$s
+done
+xvfb-run -a drawio -x -f pdf --crop -o figures/drawio/method-zh.pdf figures/drawio/method-zh.drawio
+make -C paper-zh                                               # needs XeLaTeX + ctex
 ```
 
 Every number quoted in the report is generated from `results/` by `scripts/make_numbers.py`;

@@ -1,0 +1,95 @@
+% 中文版报告。版式取自第二十四届中国计算语言学大会（CCL 2025）官方中文论文模板：
+% ccl2025-zh.sty 与 ccl.bst 原样取自 http://cips-cl.org/static/CCL2025/downloads/ccl2025_template.zip。
+% 用 XeLaTeX 编译（latexmk -xelatex main.tex）；数字宏与英文版共用 ../paper/generated/numbers.tex。
+\documentclass[11pt]{article}
+\usepackage[hyperref]{ccl2025-zh}
+\usepackage{newtxmath}
+\usepackage[UTF8,scheme=plain,fontset=none]{ctex}
+% Times 正文（newtxtext 会破坏 fontspec 的字体查找，故直接用 TeX Gyre Termes）
+\setmainfont{texgyretermes}[Extension=.otf,UprightFont=*-regular,BoldFont=*-bold,
+  ItalicFont=*-italic,BoldItalicFont=*-bolditalic]
+% ctex 以 no-math 载入 fontspec，数学中的数字与 \mathrm 需显式指回 newtx 的 OT1 字体
+\DeclareSymbolFont{operators}{OT1}{ntxtlf}{m}{n}
+\SetSymbolFont{operators}{bold}{OT1}{ntxtlf}{b}{n}
+\DeclareMathAlphabet{\mathbf}{OT1}{ntxtlf}{b}{n}
+% 本地使用 Noto CJK（与图中字体一致）；缺少时退回 TeX Live 自带的 Fandol 字体
+\IfFontExistsTF{Noto Serif CJK SC}{%
+  \setCJKmainfont{Noto Serif CJK SC}[BoldFont={Noto Serif CJK SC Bold}]%
+  \setCJKsansfont{Noto Sans CJK SC}%
+  \setCJKmonofont{Noto Sans Mono CJK SC}%
+}{%
+  \setCJKmainfont{FandolSong-Regular.otf}[BoldFont=FandolSong-Bold.otf]%
+  \setCJKsansfont{FandolHei-Regular.otf}%
+  \setCJKmonofont{FandolFang-Regular.otf}%
+}
+\usepackage{url,latexsym,indentfirst,graphicx,amsmath,booktabs}
+\usepackage[labelsep=period]{caption}
+\renewcommand\figurename{图}
+\renewcommand\tablename{表}
+% 与英文版（Copernicus）共用的表格横线命令
+\newcommand\tophline{\toprule}
+\newcommand\middlehline{\midrule}
+\newcommand\bottomhline{\bottomrule}
+\graphicspath{{../figures/}}
+% 单栏版面中大图较多：放宽浮动体限制，使图表靠近首次引用处
+\renewcommand\topfraction{0.9}
+\renewcommand\bottomfraction{0.8}
+\renewcommand\textfraction{0.07}
+\renewcommand\floatpagefraction{0.75}
+\setcounter{topnumber}{3}
+\setcounter{totalnumber}{5}
+
+\input{../paper/generated/numbers}
+
+\setlength\titlebox{5.5cm}
+
+\title{按物理与采样确定带宽：\\基于变形半径的隐式神经表示用于稀疏海表面高度制图}
+\englishtitle{Scaling bandwidth by physics and sampling: deformation-radius-informed implicit neural representations for sparse sea surface height mapping}
+
+\author{刘思乐 \quad 王麒森 \quad 王伟宏 \quad 吴关赫 \quad 杨沛锟 \quad 姚懿恺 \quad 张楚颜}
+\englishauthor{Sile Liu \quad Qisen Wang \quad Weihong Wang \quad Guanhe Wu \\ Peikun Yang \quad Yikai Yao \quad Chuyan Zhang}
+\date{}
+
+\begin{document}
+\setlength{\parindent}{2em}
+
+\maketitle
+\begin{abstract}
+基于傅里叶特征编码的隐式神经表示（INR）无需网格即可由稀疏测高数据重构海表面高度（SSH），但决定可表示尺度的带宽 $\sigma$ 通常需要逐区域调参。
+本文检验 $\sigma$ 能否完全由事先已知的量计算：第一斜压变形半径 $R_d$，以及观测的空间间隔 $\Delta_{obs}$ 与重访间隔。
+在 $R_d=10$--40\,km、共 \nNcasesL{} 个采样案例的两层准地转（QG）实验中，最优带宽同时依赖这两个长度：单常数律 $\sigma^\star=C/\sqrt{R_d\Delta_{obs}}$ 优于预注册的包络 $\min(\alpha/R_d,\beta/\Delta_{obs})$，其常数在不同 $R_d$ 间仅变化 \nCvC\%，在留出流场族上的中位遗憾为 \nRegSGeo\%（包络为 \nRegSMin\%）。
+然而，由快照标定的常数对 10 天重访的时空制图而言偏大，零调参迁移到真实再分析资料失败。
+仅在一个 HYCOM 海区标定一个标量因子后，该规则的跨纬度迁移优于在同一海区调参的基线：在副极地海区，同一网络的有效分辨率提高 \nGainLxHighFF\%，相对最优插值提高 \nGainLxHighOI\%；在副热带海区与最优插值持平。
+消融与受控实验表明，增益主要来自由重访间隔决定的时间带宽；在海区之间交换 $R_d$ 只在规则受物理尺度限制时起作用（分辨率最多变化 \nAbLxSwapLowHigh\%）。
+在 2020a SSH 制图数据挑战赛上，标定后的几何平均律达到 $\mu(\mathrm{RMSE})=\nNatMuPga$，接近业务化产品 DUACS（0.92），但可分辨尺度更粗（\nNatLxPga$^\circ$，DUACS 为 1.42$^\circ$）。
+我们还让书面物理先验与语言模型智能体在验证器驱动下组成闭环，用于设计水下滑翔机采样：闭环提高了开发集得分，但对四个开发场景过拟合；在三台滑翔机的预算下，各策略在留出场景上均与随机路径无显著差别。
+\keywords{隐式神经表示 \and 傅里叶特征 \and 罗斯贝变形半径 \and 海表面高度制图 \and 人–智能体闭环}
+\end{abstract}
+
+\makeenglishtitle
+\begin{englishabstract}
+Implicit neural representations (INRs) with Fourier-feature encodings map sea surface height (SSH) from sparse altimetry without a mesh, but their bandwidth $\sigma$, which decides which scales the map can contain, is tuned region by region.
+We test whether $\sigma$ can instead be computed from quantities known before any truth is seen: the first-baroclinic deformation radius $R_d$ and the spacing $\Delta_{obs}$ and revisit interval of the observations.
+In a two-layer quasi-geostrophic laboratory with $R_d=10$--40\,km and \nNcasesL{} sampling cases, the optimal bandwidth depends on both lengths at once: the pre-registered envelope $\min(\alpha/R_d,\beta/\Delta_{obs})$ is outperformed by the one-constant law $\sigma^\star=C/\sqrt{R_d\Delta_{obs}}$, whose constant varies by \nCvC\% across $R_d$ and which predicts the optima of a held-out flow family with a median regret of \nRegSGeo\% (envelope: \nRegSMin\%).
+Constants calibrated on snapshots are, however, too large for space--time mapping with 10-day revisits, and zero-tuning transfer to a realistic reanalysis fails.
+With one scalar factor calibrated on a single HYCOM box, the rule transfers across latitude better than hyper-parameters tuned in that box: in a subpolar box it improves the effective resolution of the same network by \nGainLxHighFF\% and of optimal interpolation by \nGainLxHighOI\%, and in a subtropical box it ties with optimal interpolation.
+Ablations and a controlled experiment attribute most of this gain to the temporal bandwidth set by the revisit interval; swapping $R_d$ between boxes matters only where the rule is physics-limited (up to \nAbLxSwapLowHigh\% in resolution).
+On the 2020a SSH-mapping data challenge the calibrated geometric law reaches $\mu(\mathrm{RMSE})=\nNatMuPga$, close to the operational DUACS product (0.92), but resolves coarser scales (\nNatLxPga$^\circ$ against 1.42$^\circ$).
+A verifier-grounded loop between written physical priors and a language-model agent, used to design glider sampling, raised its development score but over-fitted four development episodes; with three gliders no strategy differed from random paths on held-out episodes.
+\englishkeywords{implicit neural representation \and Fourier features \and Rossby deformation radius \and sea surface height mapping \and human--agent loop}
+\end{englishabstract}
+
+\input{sections/intro}
+\input{sections/methods}
+\input{sections/agent}
+\input{sections/results}
+\input{sections/discussion}
+\input{sections/conclusions}
+\input{sections/backmatter}
+
+\bibliographystyle{ccl}
+\bibliography{../paper/refs}
+
+\input{sections/appendix}
+
+\end{document}

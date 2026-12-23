@@ -3,10 +3,14 @@
 Colour rules: categorical identity uses Paul Tol's colour-blind-safe "bright" palette in a
 fixed order keyed by entity (never by rank); fields with polarity use a diverging map with a
 neutral midpoint; magnitudes use a single-hue sequential map.
+
+``FIG_LANG=zh`` switches every figure to Chinese labels: text is typeset by XeLaTeX (pgf
+backend, Noto Serif CJK SC + newtx) and written to ``figures/generated-zh``.
 """
 
 from __future__ import annotations
 
+import os
 from pathlib import Path
 
 import matplotlib as mpl
@@ -35,6 +39,18 @@ SEQUENTIAL = "Blues"
 
 COL1 = 3.35  # single-column width (inch), Copernicus two-column layout
 COL2 = 7.0
+
+ZH = os.environ.get("FIG_LANG", "en") == "zh"
+# xeCJK must be loaded before newtxtext, which otherwise breaks fontspec's font lookup
+ZH_PREAMBLE = (
+    r"\usepackage{xeCJK}\setCJKmainfont{Noto Serif CJK SC}"
+    r"\usepackage{newtxtext}\usepackage{newtxmath}"
+)
+
+
+def tr(en: str, zh: str) -> str:
+    """Label in the language selected by FIG_LANG."""
+    return zh if ZH else en
 
 
 def setup(usetex: bool = True) -> None:
@@ -65,10 +81,21 @@ def setup(usetex: bool = True) -> None:
             "figure.dpi": 150,
         }
     )
+    if ZH:
+        mpl.rcParams.update(
+            {
+                "text.usetex": False,
+                "pgf.texsystem": "xelatex",
+                "pgf.rcfonts": False,
+                "pgf.preamble": ZH_PREAMBLE,
+            }
+        )
 
 
-def save(fig, name: str, outdir: str = "figures/generated") -> None:
+def save(fig, name: str, outdir: str | None = None) -> None:
+    outdir = outdir or ("figures/generated-zh" if ZH else "figures/generated")
+    kw = {"backend": "pgf"} if ZH else {}
     Path(outdir).mkdir(parents=True, exist_ok=True)
-    fig.savefig(Path(outdir) / f"{name}.pdf", bbox_inches="tight")
-    fig.savefig(Path(outdir) / f"{name}.png", bbox_inches="tight", dpi=200)
+    fig.savefig(Path(outdir) / f"{name}.pdf", bbox_inches="tight", **kw)
+    fig.savefig(Path(outdir) / f"{name}.png", bbox_inches="tight", dpi=200, **kw)
     plt.close(fig)
