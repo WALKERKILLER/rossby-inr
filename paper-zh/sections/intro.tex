@@ -10,23 +10,25 @@ DUACS 等业务化产品用最优插值（OI）和人工设计的协方差求解
 因此，选择 $\sigma$ 就是选择重构场允许包含哪些空间尺度：$\sigma$ 过小会抹平锋面和涡旋，过大则让网络在轨迹间隙中虚构小尺度结构。
 目前的做法是逐区域网格搜索 $\sigma$（或 SIREN 的频率 $\omega_0$ \cite{sitzmann2020siren}），PINN 文献也指出，选择尺度“需要关于解的频率分布的先验知识” \cite{wang2021eigenvector}。
 
-对海洋而言，这种先验知识是现成的。
-中尺度涡由斜压不稳定在第一模态变形半径 $R_d$ 附近产生，$R_d$ 从热带的 100\,km 以上减小到高纬的约 10\,km \cite{chelton1998rossby}，且已有公开的 $R_d$ 格点图集 \cite{chelton1998rossby,lacasce2020surface}。
-观测系统的采样间隔同样事先已知，因为卫星轨道可以预报。
-因此我们提出一个最简单的问题：\textbf{傅里叶特征 INR 的带宽能否由物理计算得到，而不必调参？}
-
-具体而言，我们检验如下规则：
+对海洋而言，最直接的先验来自物理。
+中尺度涡由斜压不稳定在第一斜压变形半径 $R_d$ 附近产生，$R_d$ 从热带的 100\,km 以上减小到高纬的约 10\,km，且已有全球格点图集 \cite{chelton1998rossby,lacasce2020surface}。
+因此，在任何实验之前，我们写下了物理优先的假设
 \begin{align}
   \sigma_x&=\min\!\left(\frac{\alpha}{R_d},\ \frac{\beta}{\Delta_{obs}}\right),\label{eq:rule}\\
   \sigma_t&=\min\!\left(\sigma_x\sqrt{U_{rms}^2+c_R^2},\ \frac{\beta}{\Delta t_{obs}}\right),\nonumber
 \end{align}
-其中 $\Delta_{obs}$ 和 $\Delta t_{obs}$ 分别为空间和时间观测间隔，$U_{rms}$ 为由沿轨坡度估计的地转流速，$c_R=\beta_{cor}R_d^2$ 为涡旋随之漂移的长罗斯贝波速 \cite{chelton2011global}。
-两个无量纲常数 $\alpha,\beta$ 在理想化准地转（QG）湍流上拟合一次后即冻结；时间上限是在研究过程中加入的（第~\ref{sec:inputs}~节）。
-我们研究四个问题（RQ）：
-\textbf{RQ1}~最优带宽是否满足标度律 $\sigma^\star R_d\approx$ 常数？合适的长度是 $R_d$ 还是含能涡旋尺度 $L_E$？
-\textbf{RQ2}~当观测过于稀疏、无法分辨 $R_d$ 时，式~(\ref{eq:rule}) 中的采样上限是否接管？
-\textbf{RQ3}~冻结的规则能否不经调参，在真实海洋模式中跨纬度迁移，并在社区基准上成立？
-\textbf{RQ4}~给定固定的新增滑翔机观测预算，由人类物理先验与语言模型智能体在验证器驱动下组成的闭环，能否设计出优于经典采集启发式方法或单独智能体的采样方案？
+即只要观测足够密、能够分辨 $R_d$，带宽就由 $R_d$ 决定，只有在无法分辨时才由空间和时间观测间隔 $\Delta_{obs}$ 与 $\Delta t_{obs}$ 接管；$U_{rms}$ 为由沿轨坡度估计的地转流速，$c_R=\beta_{cor}R_d^2$ 为涡旋随之漂移的长罗斯贝波速 \cite{chelton2011global}。
+常数 $\alpha,\beta$ 在理想化准地转（QG）湍流上拟合一次后即冻结；只有时间上限是在研究过程中加入的（第~\ref{sec:inputs}~节）。
+检验这一假设的方法刻意保持最简：一个标准的傅里叶特征网络，其带宽由这样的规则计算而非搜索得到，其余一概不变。
 
-简言之，我们发现：最优带宽由 $R_d$ 与 $\Delta_{obs}$ 的几何平均共同决定，而不是由预注册的包络决定（第~\ref{sec:res-qg}~节）；常数需要针对时空制图重新标定一次，此后规则可以跨纬度迁移，且主要通过重访间隔起作用（第~\ref{sec:res-transfer}--\ref{sec:res-ablation}~节）；人–智能体采样闭环对开发场景过拟合（第~\ref{sec:res-glider}~节）。
-第~\ref{sec:methods}~节介绍实验设计，以及人类先验、智能体与验证器之间的分工（第~\ref{sec:agent}~节）。
+本文只问一个问题：\textbf{最优带宽由什么决定？}并用受控实验回答它。
+答案以一种有启发性的方式偏离了物理优先的假设：
+\begin{itemize}
+  \item \textbf{两个尺度缺一不可。}在 QG 湍流中，最优值同时依赖两个长度，$\sigma^\star=C/\sqrt{R_d\Delta_{obs}}$。一个在不同 $R_d$ 间仅变化 \nCvC\% 的常数即可预测留出流场族的最优值，中位遗憾为 \nRegSGeo\%，与自由的三参数幂律（\nRegSFree\%）相当，远低于式~(\ref{eq:rule}) 的包络（\nRegSMin\%）和仅用 $R_d$ 的规律（\nRegSRdOnly\%）（第~\ref{sec:res-qg}~节）。
+  \item \textbf{在时空制图中，采样占主导。}对天底测高而言，起约束作用的尺度是重访间隔。只在真实再分析资料的一个海区标定单一常数的规则，在两个从未见过的海区与借助各海区自身真值调参的同一网络持平，而从标定海区迁移过来的带宽误差最多高 \nExLowFF\%、分辨率最多粗 \nExLxHighFF\%（第~\ref{sec:res-transfer}~节）。替换由重访间隔决定的时间带宽会使有效分辨率最多变差 \unsigned{\nAbLxFixedStHigh}\%，交换 $R_d$ 最多只变差 \unsigned{\nAbLxSwapLowHigh}\%（第~\ref{sec:res-ablation}~节）。常数需要针对每个观测系统标定一次（快照上的常数对 10 天重访偏大），但不必针对每个海区标定。
+  \item \textbf{原因。}采样无法约束的频率是拟合中的自由参数，而不是信息：网络会在空间上用沿轨迹的结构、在时间上用过境之间的振荡去填充它（第~\ref{sec:res-ablation}~节）。
+\end{itemize}
+另外两项结果为这一规则提供了参照。
+在 2020a SSH 制图数据挑战赛上，按此设定带宽的普通傅里叶特征网络在 RMSE 得分上接近业务化的 DUACS 产品，但可分辨尺度不及（第~\ref{sec:res-natl60}~节）。
+而当语言模型智能体在确定性验证器和书面物理先验的引导下设计滑翔机采样时，它提高了开发得分，却在留出场景上未能优于随机路径（第~\ref{sec:res-glider}~节）。
+四个预注册的研究问题与上述结果对应：RQ1，$\sigma^\star$ 是否遵循关于 $R_d$ 的标度律；RQ2，当 $R_d$ 无法分辨时采样尺度是否接管；RQ3，冻结的规则能否迁移到真实海洋和社区基准；RQ4，验证器驱动的人–智能体闭环能否设计出优于简单启发式方法的采样方案。

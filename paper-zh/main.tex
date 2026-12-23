@@ -40,11 +40,15 @@
 \setcounter{totalnumber}{5}
 
 \input{../paper/generated/numbers}
+\makeatletter % drop the explicit + of a signed generated number in running text
+\def\unsigned#1{\expandafter\rinr@strip#1\relax}
+\def\rinr@strip#1#2\relax{\if+#1#2\else#1#2\fi}
+\makeatother
 
 \setlength\titlebox{5.5cm}
 
-\title{按物理与采样确定带宽：\\基于变形半径的隐式神经表示用于稀疏海表面高度制图}
-\englishtitle{Scaling bandwidth by physics and sampling: deformation-radius-informed implicit neural representations for sparse sea surface height mapping}
+\title{不只是物理：\\采样同样决定神经海表面高度场的带宽}
+\englishtitle{Sampling, not only physics, sets the bandwidth of neural sea surface height maps}
 
 \author{刘思乐 \quad 王麒森 \quad 王伟宏 \quad 吴关赫 \quad 杨沛锟 \quad 姚懿恺 \quad 张楚颜}
 \englishauthor{Sile Liu \quad Qisen Wang \quad Weihong Wang \quad Guanhe Wu \\ Peikun Yang \quad Yikai Yao \quad Chuyan Zhang}
@@ -55,27 +59,31 @@
 
 \maketitle
 \begin{abstract}
-基于傅里叶特征编码的隐式神经表示（INR）无需网格即可由稀疏测高数据重构海表面高度（SSH），但决定可表示尺度的带宽 $\sigma$ 通常需要逐区域调参。
-本文检验 $\sigma$ 能否完全由事先已知的量计算：第一斜压变形半径 $R_d$，以及观测的空间间隔 $\Delta_{obs}$ 与重访间隔。
-在 $R_d=10$--40\,km、共 \nNcasesL{} 个采样案例的两层准地转（QG）实验中，最优带宽同时依赖这两个长度：单常数律 $\sigma^\star=C/\sqrt{R_d\Delta_{obs}}$ 优于预注册的包络 $\min(\alpha/R_d,\beta/\Delta_{obs})$，其常数在不同 $R_d$ 间仅变化 \nCvC\%，在留出流场族上的中位遗憾为 \nRegSGeo\%（包络为 \nRegSMin\%）。
-然而，由快照标定的常数对 10 天重访的时空制图而言偏大，零调参迁移到真实再分析资料失败。
-仅在一个 HYCOM 海区标定一个标量因子后，该规则的跨纬度迁移优于在同一海区调参的基线：在副极地海区，同一网络的有效分辨率提高 \nGainLxHighFF\%，相对最优插值提高 \nGainLxHighOI\%；在副热带海区与最优插值持平。
-消融与受控实验表明，增益主要来自由重访间隔决定的时间带宽；在海区之间交换 $R_d$ 只在规则受物理尺度限制时起作用（分辨率最多变化 \nAbLxSwapLowHigh\%）。
-在 2020a SSH 制图数据挑战赛上，标定后的几何平均律达到 $\mu(\mathrm{RMSE})=\nNatMuPga$，接近业务化产品 DUACS（0.92），但可分辨尺度更粗（\nNatLxPga$^\circ$，DUACS 为 1.42$^\circ$）。
-我们还让书面物理先验与语言模型智能体在验证器驱动下组成闭环，用于设计水下滑翔机采样：闭环提高了开发集得分，但对四个开发场景过拟合；在三台滑翔机的预算下，各策略在留出场景上均与随机路径无显著差别。
+傅里叶特征隐式神经表示（INR）的带宽 $\sigma$ 决定了海表面高度（SSH）重构场能包含哪些尺度，目前通常逐区域调参。
+自然的物理先验是：$\sigma$ 与中尺度涡生成尺度——第一斜压变形半径 $R_d$——成反比。
+受控实验表明这一先验并不完整：最优带宽至少同样取决于海洋是如何被采样的。
+在两层准地转实验（$R_d=10$--40\,km，\nNcasesL{} 个采样案例）中，最优值满足 $\sigma^\star=C/\sqrt{R_d\Delta_{obs}}$，即 $R_d$ 与观测间隔 $\Delta_{obs}$ 几何平均的倒数，其常数在不同 $R_d$ 间仅变化 \nCvC\%；在留出流场族上，这一单常数律的中位遗憾为 \nRegSGeo\%，与自由的三参数幂律（\nRegSFree\%）相当，远低于物理优先的包络（\nRegSMin\%）和仅用 $R_d$ 的规律（\nRegSRdOnly\%）。
+在用天底测高对真实再分析资料做时空制图时，起约束作用的尺度是重访间隔。
+只在一个海区标定单一常数的规则，在两个从未见过的海区与借助各海区自身真值调参的同一网络持平（NRMSE 相差约 1\%），而从标定海区迁移过来的带宽误差最多高 \nExLowFF\%、有效分辨率最多粗 \nExLxHighFF\%；替换由重访间隔决定的时间带宽会使分辨率最多变差 \unsigned{\nAbLxFixedStHigh}\%，而交换 $R_d$ 最多只变差 \unsigned{\nAbLxSwapLowHigh}\%。
+常数本身需要针对每个观测系统标定一次，因为在快照上拟合的常数对 10 天重访而言偏大。
+受控拟合揭示了采样起作用的原因：采样无法约束的频率是自由参数，网络会在空间上用沿轨迹的结构、在时间上用过境之间的振荡去填充它。
+在 2020a SSH 制图数据挑战赛上，按标定后的规律设定带宽的普通傅里叶特征网络达到 $\mu(\mathrm{RMSE})=\nNatMuPga$，接近业务化产品 DUACS（0.92），但分辨率较粗（\nNatLxPga$^\circ$，DUACS 为 1.42$^\circ$）。
+最后，在确定性验证器下设计滑翔机采样的语言模型智能体提高了开发得分，但出现过拟合；留出场景揭示了这一点，且在三台滑翔机的预算下没有策略优于随机路径。
 \keywords{隐式神经表示 \and 傅里叶特征 \and 罗斯贝变形半径 \and 海表面高度制图 \and 人–智能体闭环}
 \end{abstract}
 
 \makeenglishtitle
 \begin{englishabstract}
-Implicit neural representations (INRs) with Fourier-feature encodings map sea surface height (SSH) from sparse altimetry without a mesh, but their bandwidth $\sigma$, which decides which scales the map can contain, is tuned region by region.
-We test whether $\sigma$ can instead be computed from quantities known before any truth is seen: the first-baroclinic deformation radius $R_d$ and the spacing $\Delta_{obs}$ and revisit interval of the observations.
-In a two-layer quasi-geostrophic laboratory with $R_d=10$--40\,km and \nNcasesL{} sampling cases, the optimal bandwidth depends on both lengths at once: the pre-registered envelope $\min(\alpha/R_d,\beta/\Delta_{obs})$ is outperformed by the one-constant law $\sigma^\star=C/\sqrt{R_d\Delta_{obs}}$, whose constant varies by \nCvC\% across $R_d$ and which predicts the optima of a held-out flow family with a median regret of \nRegSGeo\% (envelope: \nRegSMin\%).
-Constants calibrated on snapshots are, however, too large for space--time mapping with 10-day revisits, and zero-tuning transfer to a realistic reanalysis fails.
-With one scalar factor calibrated on a single HYCOM box, the rule transfers across latitude better than hyper-parameters tuned in that box: in a subpolar box it improves the effective resolution of the same network by \nGainLxHighFF\% and of optimal interpolation by \nGainLxHighOI\%, and in a subtropical box it ties with optimal interpolation.
-Ablations and a controlled experiment attribute most of this gain to the temporal bandwidth set by the revisit interval; swapping $R_d$ between boxes matters only where the rule is physics-limited (up to \nAbLxSwapLowHigh\% in resolution).
-On the 2020a SSH-mapping data challenge the calibrated geometric law reaches $\mu(\mathrm{RMSE})=\nNatMuPga$, close to the operational DUACS product (0.92), but resolves coarser scales (\nNatLxPga$^\circ$ against 1.42$^\circ$).
-A verifier-grounded loop between written physical priors and a language-model agent, used to design glider sampling, raised its development score but over-fitted four development episodes; with three gliders no strategy differed from random paths on held-out episodes.
+The bandwidth $\sigma$ of a Fourier-feature implicit neural representation (INR) decides which scales a sea surface height (SSH) map can contain, and it is tuned region by region.
+The natural physical prior is that $\sigma$ scales with the inverse of the first-baroclinic deformation radius $R_d$, the scale at which mesoscale eddies form.
+Controlled experiments show that this prior is incomplete: the optimal bandwidth is set at least as much by how the ocean is sampled.
+In a two-layer quasi-geostrophic laboratory ($R_d=10$--40\,km, \nNcasesL{} sampling cases) the optimum follows $\sigma^\star=C/\sqrt{R_d\Delta_{obs}}$, the inverse geometric mean of $R_d$ and the observation spacing $\Delta_{obs}$, with a constant that varies by \nCvC\% across $R_d$; on a held-out flow family this one-constant law has a median regret of \nRegSGeo\%, on a par with a free three-parameter power law (\nRegSFree\%) and far below a physics-first envelope (\nRegSMin\%) or $R_d$ alone (\nRegSRdOnly\%).
+In space--time mapping of a realistic reanalysis with nadir altimetry, the binding scale is the revisit interval.
+A rule whose single constant is calibrated on one box matches, in two boxes it never saw, the same network tuned on each box's own truth (NRMSE within about 1\%), whereas a bandwidth transferred from the calibration box is up to \nExLowFF\% worse and up to \nExLxHighFF\% coarser in effective resolution; replacing the revisit-set temporal bandwidth costs up to \unsigned{\nAbLxFixedStHigh}\% in resolution, swapping $R_d$ at most \unsigned{\nAbLxSwapLowHigh}\%.
+The constant itself must be calibrated once per observing system, because constants fitted on snapshots are too large for 10-day revisits.
+Controlled fits show why sampling matters: a frequency that the sampling cannot constrain is a free parameter, which the network fills with track-aligned structure in space and with oscillations between overpasses in time.
+On the 2020a SSH-mapping data challenge, a plain Fourier-feature network whose bandwidth is set by the calibrated law reaches $\mu(\mathrm{RMSE})=\nNatMuPga$, close to the operational DUACS product (0.92), although at coarser resolution (\nNatLxPga$^\circ$ against 1.42$^\circ$).
+Finally, a language-model agent that designed glider sampling under a deterministic verifier raised its development score but over-fitted; held-out episodes exposed this, and with three gliders no strategy beat random paths.
 \englishkeywords{implicit neural representation \and Fourier features \and Rossby deformation radius \and sea surface height mapping \and human--agent loop}
 \end{englishabstract}
 

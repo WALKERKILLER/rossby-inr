@@ -96,7 +96,7 @@ def main():
     ap = argparse.ArgumentParser()
     ap.add_argument(
         "--stage",
-        choices=["tune", "calibrate", "transfer", "ablate", "counterfactual"],
+        choices=["tune", "oracle", "calibrate", "transfer", "ablate", "counterfactual"],
         required=True,
     )
     ap.add_argument("--iters", type=int, default=3000)
@@ -113,9 +113,14 @@ def main():
     )
     ap.add_argument("--calibrate", nargs="*", default=["pgff", "pgff_alt"])
     ap.add_argument("--kappa-grid", type=float, nargs="*", default=list(np.geomspace(0.1, 1.4, 8)))
+    # per-box oracle (upper bound for FF): finer and lower than the MID tuning grid, so that it
+    # also covers the bandwidths chosen by the rule
+    ap.add_argument("--oracle-sx", type=float, nargs="*", default=list(np.geomspace(2e-4, 2e-3, 7)))
+    ap.add_argument("--oracle-st", type=float, nargs="*", default=[0.001, 0.002, 0.004, 0.01, 0.03])
+    ap.add_argument("--regions", nargs="*", default=list(REGIONS))
     a = ap.parse_args()
     cpath = Path("results/phase1_constants.json")
-    needs_rule = a.stage != "tune" and not (
+    needs_rule = a.stage not in ("tune", "oracle") and not (
         a.stage == "transfer" and set(a.only) <= {"oi", "ff", "siren"}
     )
     consts = json.loads(cpath.read_text()) if needs_rule else None
@@ -199,6 +204,43 @@ def main():
                 p = gaussian_oi(x, y, grid, Lx=Lx, Lt=Lt, noise=0.01, device=a.oi_device)
                 s = score(ssh, p.reshape(ssh.shape), masks, meta["dx_km"])
                 log({"stage": "tune", "method": "oi", "Lx": Lx, "Lt": Lt, **s})
+        return
+
+    if a.stage == "oracle":
+        # FF tuned with oracle access to each box's own truth: the same single-seed grid search
+        # as "tune", then the selected bandwidths re-fitted with all seeds as in "transfer"
+        for region in a.regions:
+            ssh, _, meta = data[region]
+            x, y, masks = obs[region]
+            dx = meta["dx_km"]
+            grid = eval_grid(ssh.shape[1], dx, ssh.shape[0])
+            best = None
+            for st_ in a.oracle_st:
+                t0 = time.time()
+                configs = [(sx, st_) for sx in a.oracle_sx]
+                specs = [EncodingSpec("ff", sigma_x=sx, sigma_t=st, seed=0) for sx, st in configs]
+                P = fit_ensemble(specs, x, y, grid, FitConfig(iters=a.iters, lr=DEFAULT_LR["ff"]))
+                for (sx, st), p in zip(configs, P, strict=True):
+                    s_ = score(ssh, p.reshape(ssh.shape), masks, dx)
+                    rec = {"stage": "oracle_search", "region": region, "method": "ff"}
+                    log({**rec, "sigma_x": sx, "sigma_t": st, **s_, "wall_s": time.time() - t0})
+                    if best is None or s_["nrmse"] < best[2]:
+                        best = (sx, st, s_["nrmse"])
+            t0 = time.time()
+            P = run_inr("ff", best[0], best[1], x, y, grid, seeds, a.iters)
+            ss = [score(ssh, p.reshape(ssh.shape), masks, dx) for p in P]
+            log(
+                {
+                    "stage": "oracle",
+                    "region": region,
+                    "method": "FF (oracle, own box)",
+                    "sigma_x": best[0],
+                    "sigma_t": best[1],
+                    **{k: float(np.mean([s[k] for s in ss])) for k in ss[0]},
+                    **{k + "_std": float(np.std([s[k] for s in ss])) for k in ss[0]},
+                    "wall_s": time.time() - t0,
+                }
+            )
         return
 
     if a.stage == "calibrate":

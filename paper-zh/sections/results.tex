@@ -1,7 +1,7 @@
 \section{结果}
 \label{sec:results}
 
-\subsection{最优带宽的标度律（RQ1、RQ2）}
+\subsection{两个尺度缺一不可：一个常数决定最优带宽（RQ1、RQ2）}
 \label{sec:res-qg}
 \begin{figure}[!htbp]
   \centering
@@ -29,10 +29,10 @@
 这一结论来得较晚：阶段~2 和阶段~3 启动时，S 族只有 $R_d=15$\,km 一个算例可用，在该算例上包络略占优（\nRegSFifteenMin\% 对 \nRegSFifteenGeo\%；后来的 40\,km 算例给出 \nRegSFortyMin\% 对 \nRegSFortyGeo\%）。
 因此我们在全文中同时评估两种形式：PG-FF 与 PG-FF-$\kappa$ 使用包络，PG-FF-geo 与 PG-FF-geo-$\kappa$ 使用式~(\ref{eq:geo})。
 
-\subsection{跨纬度迁移（RQ3）}
+\subsection{每个观测系统一个常数即可跨纬度迁移（RQ3）}
 \label{sec:res-transfer}
 \begin{table}[!htbp]
-  \caption{阶段~2：由模拟三星星座观测重构 HYCOM SSH 的结果，在 40 天上平均（网络另在三个随机种子上平均，并给出 $\pm$ 一个标准差）。基线在 37$^\circ$N 海区借助真值调参后冻结；PG-FF 不使用真值；PG-FF-$\kappa$ 用在 37$^\circ$N 海区选定的一个因子缩放其常数。$\lambda_x$：有效分辨率（km）；$\rho_\zeta$：涡度相关系数；OS：高波数超调（dB）。粗体：各海区每列最优。}
+  \caption{阶段~2：由模拟三星星座观测重构 HYCOM SSH 的结果，在 40 天上平均（网络另在三个随机种子上平均，并给出 $\pm$ 一个标准差）。基线在 37$^\circ$N 海区借助真值调参后冻结；PG-FF 不使用真值；PG-FF-$\kappa$ 用在 37$^\circ$N 海区选定的一个因子缩放其常数。$\lambda_x$：有效分辨率（km）；$\rho_\zeta$：涡度相关系数；OS：高波数超调（dB）。各海区最后一行：借助该海区自身真值调参的 FF（本海区理想调参），是实际中无法获得的上界。粗体：各海区每列最优（不含理想调参）。}
   \label{tab:transfer}
   \centering\small
   \begin{tabular}{llcccc}
@@ -52,39 +52,21 @@
 
 各海区的物理输入差异很大：自南向北，$R_d$ 分别为 \nRdLow、\nRdMid{} 和 \nRdHigh\,km，$\Delta_{obs}$ 为 \nDobsLow、\nDobsMid{} 和 \nDobsHigh\,km，$U_{rms}$ 为 \nUrmsLow、\nUrmsMid{} 和 \nUrmsHigh\,km/天，而重访间隔处处为 \nDtLow--\nDtHigh{} 天。
 
-\textbf{零调参。}
-使用 QG 常数时，PG-FF 与 PG-FF-geo 在每个海区都是最差的方法（表~\ref{tab:transfer}）：它们的带宽是在 37$^\circ$N 海区调得的最优值的 2--7 倍，多出的带宽表现为最高 \nOsHighPg\,dB 的正高波数超调。
-在快照上学到的常数不能直接用于 10 天重访的时空制图（第~\ref{sec:discussion}~节）。
-
-\textbf{标定一个因子。}
-在 37$^\circ$N 海区选定因子 $\kappa=\nKappaMin$ 后，PG-FF-$\kappa$ 在该海区的 NRMSE 为 \nNrMidPgk{}，接近调参后的基线（\nNrMidSiren--\nNrMidOI），并且迁移效果优于这些基线。
-在副热带海区，它比在 37$^\circ$N 调参的 FF 在 NRMSE 上改进 \nGainNrLowFF\%、在 $\lambda_x$ 上改进 \nGainLxLowFF\%，并与 OI 持平。
-在副极地海区它是最优方法：NRMSE 为 \nNrHighPgk{}，而 OI、FF 和 SIREN 分别为 \nNrHighOI{}、\nNrHighFF{} 和 \nNrHighSiren{}；$\lambda_x=\nLxHighPgk$\,km，三者分别为 \nLxHighOI、\nLxHighFF{} 和 \nLxHighSiren\,km，即相对于使用迁移带宽的同一网络分辨率提高 \nGainLxHighFF\%，相对于 OI 提高 \nGainLxHighOI\%（重构场与误差谱见图~\ref{fig:transfer}）。
-仅从表中看不出增益的来源：PG-FF-$\kappa$ 的空间带宽（\nSxLowPgk、\nSxMidPgk{} 和 \nSxHighPgk${}\times10^{-4}$\,周/km）分布在调参值 $7\times10^{-4}$ 两侧，而其时间带宽处处约小七倍；第~\ref{sec:res-ablation}~节将二者分开讨论。
+\textbf{一个常数，三个海区。}
+PG-FF-$\kappa$ 把式~(\ref{eq:rule}) 的常数乘以在 37$^\circ$N 海区选定的同一个因子 $\kappa=\nKappaMin$，再由另外两个海区各自的 $R_d$、$\Delta_{obs}$、$U_{rms}$ 和 $\Delta t_{obs}$ 计算带宽，不使用这两个海区的任何真值。
+因此，有意义的参照不是在别处调参的基线，而是同一网络在各海区所能达到的最好结果，即借助该海区自身真值调参的 FF（表~\ref{tab:transfer} 中各海区的最后一行）。
+在规则未参与标定的两个海区，PG-FF-$\kappa$ 与这一本海区理想调参持平：16$^\circ$N 处 NRMSE 为 \nNrLowPgk{}（理想调参 \nNrLowOracle），$\lambda_x$ 为 \nLxLowPgk\,km（\nLxLowOracle\,km）；54$^\circ$N 处 NRMSE 为 \nNrHighPgk{}（\nNrHighOracle），$\lambda_x$ 为 \nLxHighPgk\,km（\nLxHighOracle\,km）；差异约为 1\%，与随机种子间的离散相当。
+带宽在 37$^\circ$N 调得的同一网络，其 NRMSE 分别比理想调参高 \nExLowFF\% 和 \nExHighFF\%，在 54$^\circ$N 处 $\lambda_x$ 粗 \nExLxHighFF\%；在 37$^\circ$N 调参的 OI 在 16$^\circ$N 处与理想调参持平，但在 54$^\circ$N 处 $\lambda_x$ 粗 \nExLxHighOI\%。
+PG-FF-$\kappa$ 是唯一在两个迁移海区、两项指标上都与理想调参持平的方法；在副极地海区它是全表最优：NRMSE 为 \nNrHighPgk{}，而 OI、FF 和 SIREN 分别为 \nNrHighOI{}、\nNrHighFF{} 和 \nNrHighSiren{}；$\lambda_x=\nLxHighPgk$\,km，三者分别为 \nLxHighOI、\nLxHighFF{} 和 \nLxHighSiren\,km，即相对于使用迁移带宽的同一网络分辨率提高 \nGainLxHighFF\%，相对于 OI 提高 \nGainLxHighOI\%（重构场与误差谱见图~\ref{fig:transfer}）。
+只用一个标量的代价体现在标定海区本身：理想调参可以分别调整 $\sigma_x$ 与 $\sigma_t$，而规则固定了二者之比，因此 PG-FF-$\kappa$ 在该海区的 NRMSE 比理想调参高 \nExMidPgk\%（\nNrMidPgk{} 对 \nNrMidOracle）。
+仅从表中看不出迁移能力的来源：PG-FF-$\kappa$ 的空间带宽（\nSxLowPgk、\nSxMidPgk{} 和 \nSxHighPgk${}\times10^{-4}$\,周/km）分布在调参值 $7\times10^{-4}$ 两侧，而其时间带宽处处约小七倍；第~\ref{sec:res-ablation}~节将二者分开讨论。
 使用自身因子（$\kappa=\nKappaGeo$）的几何平均律在副热带与 PG-FF-$\kappa$ 表现相近，但向副极地海区迁移较差（NRMSE \nNrHighPga）。
 
-\subsection{社区基准（RQ3）}
-\label{sec:res-natl60}
-\begin{table}[!htbp]
-  \caption{2020a SSH 制图数据挑战赛（NATL60，四颗天底高度计，2012 年 10 月 22 日至 12 月 2 日）：$\mu$(RMSE)，以及空间（$\lambda_x$，$^\circ$）与时间（$\lambda_t$，天）上的最小可分辨波长。上半部分为本文方法；$^\ast$ 表示超参数在 HYCOM 37$^\circ$N 海区调得，其余由带宽规则计算；粗体为上半部分最优。$^\dagger$ 为挑战赛组织方用其自有指标实现报告的排行榜数值。}
-  \label{tab:natl60}
-  \centering\small
-  \begin{tabular}{lccc}
-    \tophline
-    方法 & $\mu$(RMSE) & $\lambda_x$ & $\lambda_t$ \\
-    \middlehline
-    \input{tables/natl60.tex}
-  \end{tabular}
-\end{table}
+\textbf{不能迁移的部分。}
+当 $\kappa=1$，即直接使用 QG 常数时，PG-FF 与 PG-FF-geo 在每个海区都是最差的方法：它们的带宽是最优值的 2--7 倍，多出的带宽表现为最高 \nOsHighPg\,dB 的正高波数超调。
+在快照上拟合的常数不能直接用于 10 天重访的时空制图；它属于观测系统，而不属于海区（第~\ref{sec:discussion}~节）。
 
-基准区域与 37$^\circ$N 调参海区处于同一动力学区间，因此它检验的是各方法的绝对水平而非迁移能力（表~\ref{tab:natl60}）。
-使用在 HYCOM 上调得带宽的 FF 达到 $\mu$(RMSE)$=\nNatMuFF$，与业务化 DUACS 产品相当，但 $\lambda_x=\nNatLxFF^\circ$ 更粗（DUACS 为 1.42$^\circ$）；二者都明显优于基线 OI。这与 \newcite{johnson2022neural} 的结论一致：带宽选对后，普通傅里叶特征网络就具有竞争力。
-排行榜数值由组织方用其自有的指标实现计算，因此 $\mu$ 上零点零几的差异没有意义。
-零调参规则的频带同样过宽，不过 PG-FF-geo（$\mu=\nNatMuPgg$）仍优于调参后的 OI，PG-FF（$\mu=\nNatMuPg$）则略低于它。
-PG-FF-$\kappa$ 提升到 $\mu=\nNatMuPgk$、$\lambda_x=\nNatLxPgk^\circ$，但其时间上限对快速移动的湾流涡旋而言太低（$\lambda_t=\nNatLtPgk$ 天，FF 为 \nNatLtFF{} 天）；而时间带宽随 $U_{\rm eff}$ 增大的几何平均变体与调参后的 FF 相当（$\mu=\nNatMuPga$，$\lambda_x=\nNatLxPga^\circ$，$\lambda_t=\nNatLtPga$ 天）。
-本文所有重构的分辨率都不及使用多尺度协方差、动力学先验或学习型求解器的 DUACS、MIOST 和 4DVarNet。
-
-\subsection{规则中哪些部分起作用及其原因（阶段 4）}
+\subsection{承载迁移的是重访间隔而非 $R_d$}
 \label{sec:res-ablation}
 \begin{figure}[!htbp]
   \centering
@@ -114,7 +96,28 @@ PG-FF-$\kappa$ 提升到 $\mu=\nNatMuPgk$、$\lambda_x=\nNatLxPgk^\circ$，但�
 在时间上（f--i），对 54$^\circ$N HYCOM 海区用 PG-FF-$\kappa$ 拟合两次：一次采用带重访上限的 $\sigma_t$（\nMechStCap\,周/天），一次采用仅频散的值（\nMechStDisp\,周/天）。
 较高的时间带宽更贴合过境观测（过境当天 RMSE 为 \nMechRmseZeroDisp\,cm，对比 \nMechRmseZeroCap\,cm），却在两次过境之间振荡（距过境 1--8 天时为 \nMechRmseFarDisp\,cm，对比 \nMechRmseFarCap\,cm），总体更差（NRMSE \nMechNrDisp{} 对 \nMechNrCap）：重访间隔无法约束的频率只是拟合中的自由参数，而不是信息。
 
-\subsection{人–智能体观测设计（RQ4）}
+\subsection{带宽选对后，普通网络接近 DUACS（RQ3）}
+\label{sec:res-natl60}
+\begin{table}[!htbp]
+  \caption{2020a SSH 制图数据挑战赛（NATL60，四颗天底高度计，2012 年 10 月 22 日至 12 月 2 日）：$\mu$(RMSE)，以及空间（$\lambda_x$，$^\circ$）与时间（$\lambda_t$，天）上的最小可分辨波长。上半部分为本文方法；$^\ast$ 表示超参数在 HYCOM 37$^\circ$N 海区调得，其余由带宽规则计算；粗体为上半部分最优。$^\dagger$ 为挑战赛组织方用其自有指标实现报告的排行榜数值。}
+  \label{tab:natl60}
+  \centering\small
+  \begin{tabular}{lccc}
+    \tophline
+    方法 & $\mu$(RMSE) & $\lambda_x$ & $\lambda_t$ \\
+    \middlehline
+    \input{tables/natl60.tex}
+  \end{tabular}
+\end{table}
+
+基准区域与 37$^\circ$N 调参海区处于同一动力学区间，因此它检验的是各方法的绝对水平而非迁移能力（表~\ref{tab:natl60}）。
+使用在 HYCOM 上调得带宽的 FF 达到 $\mu$(RMSE)$=\nNatMuFF$，与业务化 DUACS 产品相当，但 $\lambda_x=\nNatLxFF^\circ$ 更粗（DUACS 为 1.42$^\circ$）；二者都明显优于基线 OI。这与 \newcite{johnson2022neural} 的结论一致：带宽选对后，普通傅里叶特征网络就具有竞争力。
+排行榜数值由组织方用其自有的指标实现计算，因此 $\mu$ 上零点零几的差异没有意义。
+零调参规则的频带同样过宽，不过 PG-FF-geo（$\mu=\nNatMuPgg$）仍优于调参后的 OI，PG-FF（$\mu=\nNatMuPg$）则略低于它。
+PG-FF-$\kappa$ 提升到 $\mu=\nNatMuPgk$、$\lambda_x=\nNatLxPgk^\circ$，但其时间上限对快速移动的湾流涡旋而言太低（$\lambda_t=\nNatLtPgk$ 天，FF 为 \nNatLtFF{} 天）；而时间带宽随 $U_{\rm eff}$ 增大的几何平均变体与调参后的 FF 相当（$\mu=\nNatMuPga$，$\lambda_x=\nNatLxPga^\circ$，$\lambda_t=\nNatLtPga$ 天）。
+本文所有重构的分辨率都不及使用多尺度协方差、动力学先验或学习型求解器的 DUACS、MIOST 和 4DVarNet。
+
+\subsection{闭环中的智能体会过拟合，留出验证将其揭示（RQ4）}
 \label{sec:res-glider}
 \begin{figure}[!htbp]
   \centering

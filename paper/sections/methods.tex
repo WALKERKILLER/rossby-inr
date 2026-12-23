@@ -15,7 +15,7 @@ All INRs share one backbone: Fourier features with $m=128$ frequencies, followed
 Coordinates are used in physical units (km, days) and only centred, so a bandwidth expressed in cycles\,km$^{-1}$ means the same thing in every domain.
 We compare three encodings: Gaussian Fourier features (FF, $\mathbf B\sim\mathcal N(0,\mathrm{diag}(\sigma_x^2,\sigma_x^2,\sigma_t^2))$), a power-law radial frequency density $p(k)\propto k^{-3}$ truncated at $2\sigma_x$, and SIREN, whose first-layer input scale plays the role of $\sigma$.
 Ensembles of independent networks (different $\sigma$ or seeds) are trained in one batched pass, which makes bandwidth sweeps cheap.
-PG-FF denotes the FF network whose bandwidth comes from Eq.~(\ref{eq:rule}); nothing else differs.
+PG-FF (physics-guided FF) is the same FF network with its bandwidth computed from Eq.~(\ref{eq:rule}) instead of searched; nothing else differs.
 
 \subsection{Physical inputs to the bandwidth rule}
 \label{sec:inputs}
@@ -49,6 +49,7 @@ Every baseline (OI with Gaussian space--time covariance, FF, SIREN) may tune its
 PG-FF never sees any truth.
 Because the constants of Eq.~(\ref{eq:rule}) come from static snapshots, we also report PG-FF-$\kappa$, in which all constants are multiplied by a single factor $\kappa$ selected on the Gulf Stream box with the same oracle access as the baselines; the physical inputs of the other boxes are then used unchanged.
 PG-FF-$\kappa$ thus tunes one scalar, each baseline two.
+As an upper bound that no deployed system has, FF is also tuned separately in every box with that box's own truth (\emph{own-box oracle}): a $7\times5$ grid of $\sigma_x\in[2\times10^{-4},2\times10^{-3}]$\,cycles\,km$^{-1}$ and $\sigma_t\in[0.001,0.03]$\,cycles\,day$^{-1}$ is searched with one seed, and the best configuration is refitted with three seeds.
 Metrics are averaged over the central 40 days and over three seeds.
 
 \paragraph{Phase 3: benchmark and glider OSSE (RQ3, RQ4).}

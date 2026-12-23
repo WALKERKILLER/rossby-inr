@@ -1,4 +1,4 @@
-# rossby-inr — Scaling bandwidth by physics
+# rossby-inr — Sampling, not only physics, sets the bandwidth of neural SSH maps
 
 **Rossby-radius-constrained Fourier-feature implicit neural representations (INRs) for sparse
 ocean reconstruction, with a verifier-grounded human–agent observation-design loop.**
@@ -36,7 +36,7 @@ one factor kappa chosen on the 37N tuning box with the same oracle access as the
 |---|---|
 | RQ1 scaling law | Optimal sigma follows both Rd and Delta_obs; geometric-mean constant C* varies by ~4 % (CV) across Rd = 10-40 km; median regret on held-out family S: geo 5 %, min 27 %. |
 | RQ2 double envelope | Present but smooth: the min envelope over-penalises the transition zone. |
-| RQ3 transfer | Zero-tuning PG-FF fails on HYCOM (QG constants are ~3x too high for 10-day revisits). PG-FF-kappa (min) is best at 54N: NRMSE 0.47 vs 0.52 (FF), lambda_x 244 vs 387 km (-37 %). Ablations attribute most of the gain to the revisit-aware temporal bandwidth sigma_t; Rd swaps cost only 3 %/11 %. |
+| RQ3 transfer | Zero-tuning PG-FF fails on HYCOM (QG constants are ~3x too high for 10-day revisits). PG-FF-kappa (min), calibrated at 37N only, matches FF tuned on each box's own truth at 16N and 54N (NRMSE 0.363 vs 0.366, 0.472 vs 0.478; 7 % above it in the calibration box) and is best at 54N: NRMSE 0.47 vs 0.52 (FF), lambda_x 244 vs 387 km (-37 %). Ablations attribute most of the gain to the revisit-aware temporal bandwidth sigma_t; Rd swaps cost only 3 %/11 %. |
 | NATL60 benchmark | PG-FF-geo-kappa: mu 0.913, lambda_x 1.70 deg, lambda_t 12.5 d, on par with tuned FF/SIREN, below DUACS/4DVarNet. |
 | RQ4 glider OSSE | Human+agent policies reach +0.6 % blind-zone RMSE reduction vs nadir-only on held-out days (agent-only overfits to -0.1 %); all within random-path spread; the 15 % target is not met. |
 
@@ -73,6 +73,7 @@ uv run python scripts/fetch_hycom.py
 for s in tune calibrate transfer ablate counterfactual; do
   uv run python scripts/phase2_transfer.py --stage $s
 done
+uv run python scripts/phase2_transfer.py --stage oracle --out results/phase2_oracle.jsonl  # own-box upper bound
 uv run python scripts/figures_phase2.py                        # transfer + ablation figures, Table 1
 # Phase 3: NATL60 OSSE benchmark and glider human-agent loop
 uv run python scripts/phase3_natl60.py

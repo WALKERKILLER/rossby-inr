@@ -75,6 +75,20 @@ def phase2(num):
             k = ab_key[r["method"]] + REG[r["region"]]
             num[f"AbNr{k}"] = f"{round(100 * (r['nrmse'] / b['nrmse'] - 1)):+d}"
             num[f"AbLx{k}"] = f"{round(100 * (r['eff_res_km'] / b['eff_res_km'] - 1)):+d}"
+    # per-box oracle FF (own truth): an upper bound for every bandwidth rule
+    for r in jl("phase2_oracle.jsonl"):
+        if r["stage"] != "oracle":
+            continue
+        k = REG[r["region"]]
+        num[f"Nr{k}Oracle"] = f"{r['nrmse']:.3f}"
+        num[f"Lx{k}Oracle"] = f"{r['eff_res_km']:.0f}"
+        for meth in ("PG-FF-kappa (calibrated@MID)", "FF (tuned@MID)", "OI (tuned@MID)"):
+            b = tr.get((r["region"], meth))
+            if b:  # excess over the oracle, NRMSE and lambda_x (%)
+                num[f"Ex{k}{METH[meth]}"] = f"{round(100 * (b['nrmse'] / r['nrmse'] - 1)):d}"
+                num[f"ExLx{k}{METH[meth]}"] = (
+                    f"{round(100 * (b['eff_res_km'] / r['eff_res_km'] - 1)):d}"
+                )
     for reg, key in (("LOW_16N", "Low"), ("MID_37N", "Mid"), ("HIGH_54N", "High")):
         r = tr.get((reg, "PG-FF-kappa (calibrated@MID)"))
         if r and "physics_kappa" in r:

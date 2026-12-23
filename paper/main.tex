@@ -1,10 +1,14 @@
 \documentclass[os]{copernicus}
 
 \input{generated/numbers}
+\makeatletter % drop the explicit + of a signed generated number in running text
+\def\unsigned#1{\expandafter\rinr@strip#1\relax}
+\def\rinr@strip#1#2\relax{\if+#1#2\else#1#2\fi}
+\makeatother
 
 \begin{document}
 
-\title{Scaling bandwidth by physics and sampling: deformation-radius-informed implicit neural representations for sparse sea surface height mapping}
+\title{Sampling, not only physics, sets the bandwidth of neural sea surface height maps}
 
 \Author[]{Sile}{Liu}
 \Author[]{Qisen}{Wang}
@@ -16,21 +20,23 @@
 % No affiliations: print the full author list (the class otherwise shows only the last author).
 \makeatletter\renewcommand\@author{\AB@authors\AB@las\AB@au@str}\makeatother
 
-\runningtitle{Scaling bandwidth by physics and sampling}
+\runningtitle{Sampling sets the bandwidth of neural SSH maps}
 \runningauthor{S.~Liu et al.}
 
 \firstpage{1}
 \maketitle
 
 \begin{abstract}
-Implicit neural representations (INRs) with Fourier-feature encodings map sea surface height (SSH) from sparse altimetry without a mesh, but their bandwidth $\sigma$, which decides which scales the map can contain, is tuned region by region.
-We test whether $\sigma$ can instead be computed from quantities known before any truth is seen: the first-baroclinic deformation radius $R_d$ and the spacing $\Delta_{obs}$ and revisit interval of the observations.
-In a two-layer quasi-geostrophic laboratory with $R_d=10$--40\,km and \nNcasesL{} sampling cases, the optimal bandwidth depends on both lengths at once: the pre-registered envelope $\min(\alpha/R_d,\beta/\Delta_{obs})$ is outperformed by the one-constant law $\sigma^\star=C/\sqrt{R_d\Delta_{obs}}$, whose constant varies by \nCvC\% across $R_d$ and which predicts the optima of a held-out flow family with a median regret of \nRegSGeo\% (envelope: \nRegSMin\%).
-Constants calibrated on snapshots are, however, too large for space--time mapping with 10-day revisits, and zero-tuning transfer to a realistic reanalysis fails.
-With one scalar factor calibrated on a single HYCOM box, the rule transfers across latitude better than hyper-parameters tuned in that box: in a subpolar box it improves the effective resolution of the same network by \nGainLxHighFF\% and of optimal interpolation by \nGainLxHighOI\%, and in a subtropical box it ties with optimal interpolation.
-Ablations and a controlled experiment attribute most of this gain to the temporal bandwidth set by the revisit interval; swapping $R_d$ between boxes matters only where the rule is physics-limited (up to \nAbLxSwapLowHigh\% in resolution).
-On the 2020a SSH-mapping data challenge the calibrated geometric law reaches $\mu(\mathrm{RMSE})=\nNatMuPga$, close to the operational DUACS product (0.92), but resolves coarser scales (\nNatLxPga$^\circ$ against 1.42$^\circ$).
-A verifier-grounded loop between written physical priors and a language-model agent, used to design glider sampling, raised its development score but over-fitted four development episodes; with three gliders no strategy differed from random paths on held-out episodes.
+The bandwidth $\sigma$ of a Fourier-feature implicit neural representation (INR) decides which scales a sea surface height (SSH) map can contain, and it is tuned region by region.
+The natural physical prior is that $\sigma$ scales with the inverse of the first-baroclinic deformation radius $R_d$, the scale at which mesoscale eddies form.
+Controlled experiments show that this prior is incomplete: the optimal bandwidth is set at least as much by how the ocean is sampled.
+In a two-layer quasi-geostrophic laboratory ($R_d=10$--40\,km, \nNcasesL{} sampling cases) the optimum follows $\sigma^\star=C/\sqrt{R_d\Delta_{obs}}$, the inverse geometric mean of $R_d$ and the observation spacing $\Delta_{obs}$, with a constant that varies by \nCvC\% across $R_d$; on a held-out flow family this one-constant law has a median regret of \nRegSGeo\%, on a par with a free three-parameter power law (\nRegSFree\%) and far below a physics-first envelope (\nRegSMin\%) or $R_d$ alone (\nRegSRdOnly\%).
+In space--time mapping of a realistic reanalysis with nadir altimetry, the binding scale is the revisit interval.
+A rule whose single constant is calibrated on one box matches, in two boxes it never saw, the same network tuned on each box's own truth (NRMSE within about 1\%), whereas a bandwidth transferred from the calibration box is up to \nExLowFF\% worse and up to \nExLxHighFF\% coarser in effective resolution; replacing the revisit-set temporal bandwidth costs up to \unsigned{\nAbLxFixedStHigh}\% in resolution, swapping $R_d$ at most \unsigned{\nAbLxSwapLowHigh}\%.
+The constant itself must be calibrated once per observing system, because constants fitted on snapshots are too large for 10-day revisits.
+Controlled fits show why sampling matters: a frequency that the sampling cannot constrain is a free parameter, which the network fills with track-aligned structure in space and with oscillations between overpasses in time.
+On the 2020a SSH-mapping data challenge, a plain Fourier-feature network whose bandwidth is set by the calibrated law reaches $\mu(\mathrm{RMSE})=\nNatMuPga$, close to the operational DUACS product (0.92), although at coarser resolution (\nNatLxPga$^\circ$ against 1.42$^\circ$).
+Finally, a language-model agent that designed glider sampling under a deterministic verifier raised its development score but over-fitted; held-out episodes exposed this, and with three gliders no strategy beat random paths.
 \end{abstract}
 
 \input{sections/intro}

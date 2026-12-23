@@ -1,7 +1,7 @@
 \section{Results}
 \label{sec:results}
 
-\subsection{A scaling law for the optimal bandwidth (RQ1, RQ2)}
+\subsection{Neither scale alone: one constant sets the optimal bandwidth (RQ1, RQ2)}
 \label{sec:res-qg}
 \begin{figure*}[t]
   \centering
@@ -33,13 +33,14 @@ On the held-out family S the difference is decisive: the median regret is \nRegS
 This verdict came late: Phases~2 and~3 were started when only the $R_d=15$\,km case of family S was available, on which the envelope was narrowly ahead (\nRegSFifteenMin\% against \nRegSFifteenGeo\%; the 40\,km case later gave \nRegSFortyMin\% against \nRegSFortyGeo\%).
 We therefore evaluate both forms throughout: PG-FF and PG-FF-$\kappa$ use the envelope, PG-FF-geo and PG-FF-geo-$\kappa$ use Eq.~(\ref{eq:geo}).
 
-\subsection{Transfer across latitude (RQ3)}
+\subsection{One constant per observing system transfers across latitude (RQ3)}
 \label{sec:res-transfer}
 \begin{table}[t]
   \caption{Phase~2: reconstruction of HYCOM SSH from the simulated three-satellite constellation, averaged over 40 days (and three seeds for networks, $\pm$ one standard deviation).
   Baselines are tuned with oracle access to the 37$^\circ$N box and frozen; PG-FF uses no truth; PG-FF-$\kappa$ rescales its constants by one factor selected on the 37$^\circ$N box.
   $\lambda_x$: effective resolution (km); $\rho_\zeta$: vorticity correlation; OS: high-$k$ overshoot (dB).
-  Bold: best per box and column.}
+  Italic: FF tuned on each box with that box's own truth (own-box oracle), an upper bound unavailable in practice.
+  Bold: best per box and column, oracle excluded.}
   \label{tab:transfer}
   \centering\scriptsize
   \setlength{\tabcolsep}{3pt}
@@ -63,18 +64,53 @@ We therefore evaluate both forms throughout: PG-FF and PG-FF-$\kappa$ use the en
 
 The physical inputs differ strongly between the boxes: $R_d=\nRdLow$, \nRdMid{} and \nRdHigh\,km, $\Delta_{obs}=\nDobsLow$, \nDobsMid{} and \nDobsHigh\,km, and $U_{rms}=\nUrmsLow$, \nUrmsMid{} and \nUrmsHigh\,km\,day$^{-1}$ from south to north, while the revisit interval is \nDtLow--\nDtHigh{} days everywhere.
 
-\emph{Zero tuning.}
-With the QG constants, both PG-FF and PG-FF-geo are the worst methods in every box (Table~\ref{tab:transfer}): their bandwidths are 2--7 times larger than the optimum found by tuning in the 37$^\circ$N box, and the excess appears as a positive high-$k$ overshoot of up to \nOsHighPg\,dB.
-The constants learned on snapshots do not carry over to space--time mapping with 10-day revisits (Sect.~\ref{sec:discussion}).
-
-\emph{One calibrated factor.}
-After one factor $\kappa=\nKappaMin$ is selected on the 37$^\circ$N box, PG-FF-$\kappa$ reaches NRMSE \nNrMidPgk{} there, close to the tuned baselines (\nNrMidSiren--\nNrMidOI), and then transfers better than they do.
-In the subtropical box it improves on FF tuned at 37$^\circ$N by \nGainNrLowFF\% in NRMSE and \nGainLxLowFF\% in $\lambda_x$ and ties with OI.
-In the subpolar box it is the best method: NRMSE \nNrHighPgk{} against \nNrHighOI{} (OI), \nNrHighFF{} (FF) and \nNrHighSiren{} (SIREN), and $\lambda_x=\nLxHighPgk$\,km against \nLxHighOI, \nLxHighFF{} and \nLxHighSiren\,km, i.e. a resolution gain of \nGainLxHighFF\% over the same network with a transferred bandwidth and of \nGainLxHighOI\% over OI (maps and error spectra in Fig.~\ref{fig:transfer}).
-Where this gain comes from is not obvious from the table, because the spatial bandwidths of PG-FF-$\kappa$ (\nSxLowPgk, \nSxMidPgk{} and \nSxHighPgk$\times10^{-4}$\,cycles\,km$^{-1}$) bracket the tuned value of $7\times10^{-4}$, while its temporal bandwidth is everywhere about seven times smaller; Sect.~\ref{sec:res-ablation} separates the two.
+\emph{One constant, three boxes.}
+PG-FF-$\kappa$ multiplies the constants of Eq.~(\ref{eq:rule}) by one factor, $\kappa=\nKappaMin$, selected on the 37$^\circ$N box, and computes the bandwidths of the other two boxes from their own $R_d$, $\Delta_{obs}$, $U_{rms}$ and $\Delta t_{obs}$; no truth of those boxes is used.
+The informative reference is therefore not a baseline tuned elsewhere but the best that the same network can do in each box, i.e. FF tuned on that box's own truth (italic rows in Table~\ref{tab:transfer}).
+In both boxes that the rule was not calibrated on, PG-FF-$\kappa$ matches this own-box oracle: NRMSE \nNrLowPgk{} against \nNrLowOracle{} and $\lambda_x=\nLxLowPgk$ against \nLxLowOracle\,km at 16$^\circ$N, and NRMSE \nNrHighPgk{} against \nNrHighOracle{} and $\lambda_x=\nLxHighPgk$ against \nLxHighOracle\,km at 54$^\circ$N, differences of about 1\%, comparable to the spread between seeds.
+The same network with the bandwidth tuned at 37$^\circ$N is \nExLowFF\% and \nExHighFF\% above the oracle in NRMSE and \nExLxHighFF\% coarser in $\lambda_x$ at 54$^\circ$N; OI tuned at 37$^\circ$N matches the oracle at 16$^\circ$N but is \nExLxHighOI\% coarser at 54$^\circ$N.
+PG-FF-$\kappa$ is the only method that matches the oracle in both transferred boxes on both metrics, and in the subpolar box it is the best method of the table: NRMSE \nNrHighPgk{} against \nNrHighOI{} (OI), \nNrHighFF{} (FF) and \nNrHighSiren{} (SIREN), and $\lambda_x=\nLxHighPgk$\,km against \nLxHighOI, \nLxHighFF{} and \nLxHighSiren\,km, a resolution gain of \nGainLxHighFF\% over the same network with a transferred bandwidth and of \nGainLxHighOI\% over OI (maps and error spectra in Fig.~\ref{fig:transfer}).
+The price of a single scalar appears in the calibration box itself, where the oracle tunes $\sigma_x$ and $\sigma_t$ independently while the rule fixes their ratio: there PG-FF-$\kappa$ is \nExMidPgk\% above the oracle in NRMSE (\nNrMidPgk{} against \nNrMidOracle).
+Where the transfer comes from is not obvious from the table, because the spatial bandwidths of PG-FF-$\kappa$ (\nSxLowPgk, \nSxMidPgk{} and \nSxHighPgk$\times10^{-4}$\,cycles\,km$^{-1}$) bracket the tuned value of $7\times10^{-4}$, while its temporal bandwidth is everywhere about seven times smaller; Sect.~\ref{sec:res-ablation} separates the two.
 The geometric-mean law with its own factor ($\kappa=\nKappaGeo$) behaves like PG-FF-$\kappa$ in the subtropics but transfers less well to the subpolar box (NRMSE \nNrHighPga).
 
-\subsection{Community benchmark (RQ3)}
+\emph{What does not transfer.}
+With $\kappa=1$, i.e. with the QG constants unchanged, PG-FF and PG-FF-geo are the worst methods in every box: their bandwidths are 2--7 times larger than the optimum, and the excess appears as a positive high-$k$ overshoot of up to \nOsHighPg\,dB.
+The constant fitted to snapshots does not carry over to space--time mapping with 10-day revisits; it is a property of the observing system, not of the region (Sect.~\ref{sec:discussion}).
+
+\subsection{The revisit interval, not $R_d$, carries the transfer}
+\label{sec:res-ablation}
+\begin{figure}[t]
+  \centering
+  \includegraphics[width=\columnwidth]{../figures/generated/fig3_ablation.pdf}
+  \caption{Ablations and counterfactuals of PG-FF-$\kappa$: relative change of NRMSE and of $\lambda_x$ (positive is worse) when one element of the rule is removed or replaced, per HYCOM box.
+  ``Frozen at 37$^\circ$N'' replaces a physical input by its 37$^\circ$N value (no entry for the 37$^\circ$N box itself); the last row reports the worse of the two possible $R_d$ swaps.
+  Colours saturate at $\pm30\%$.}
+  \label{fig:ablation}
+\end{figure}
+
+The ablations (Fig.~\ref{fig:ablation}) attribute most of the transfer gain to the temporal bandwidth, through the mechanism shown in Fig.~\ref{fig:mechanism}f--i.
+Replacing the rule's $\sigma_t$ by the value tuned at 37$^\circ$N costs \unsigned{\nAbNrFixedStHigh}\% in NRMSE and \unsigned{\nAbLxFixedStHigh}\% in $\lambda_x$ in the subpolar box, and removing the revisit cap costs \unsigned{\nAbNrNoCapHigh}\% and \unsigned{\nAbLxNoCapHigh}\%.
+The deformation radius matters less but in the predicted direction: giving the subpolar box the $R_d$ of the subtropical box degrades it by \unsigned{\nAbNrSwapLowHigh}\% (NRMSE) and \unsigned{\nAbLxSwapLowHigh}\% ($\lambda_x$), whereas swaps that leave the rule on its sampling-limited branch change nothing, as they should.
+Freezing the sampling inputs at their 37$^\circ$N values costs \unsigned{\nAbLxSampFrozenHigh}\% in $\lambda_x$ in the subpolar box, and the surface-mode radius of \citet{lacasce2020surface} performs like the first-baroclinic radius (within \unsigned{\nAbNrLaCasceLow}\%).
+Two optional modules of the plan fail the pre-registered pruning test (a gain of at least 3\%) and are not used: a power-law frequency density instead of a Gaussian one is worse by up to \unsigned{\nAbNrPowerLawHigh}\% in NRMSE, and a Laplacian smoothness penalty (weight 0.05, a derivative regulariser in the spirit of \citealp{li2026continuous}) suppresses all resolved scales ($\lambda_x$ worse by more than 300\%).
+The counterfactual test of the plan therefore passes for $R_d$ only where the rule is physics-limited; in a 10-day-revisit constellation the revisit interval, not the deformation radius, carries most of the benefit.
+
+\begin{figure*}[t]
+  \centering
+  \includegraphics[width=\textwidth]{../figures/generated/fig_mechanism.pdf}
+  \caption{Mechanism of the bandwidth rule, from two controlled fits (QG: one fit per bandwidth; HYCOM: mean of three seeds). (a) QG truth ($R_d=15$\,km, $1000\times1000$\,km window) and crossing tracks; (b--d) FF reconstructions with $\sigma^\ast/4$, the law's $\sigma^\ast=C/\sqrt{R_d\Delta_{obs}}$ and $4\sigma^\ast$; (e) isotropic spectra, with the wavelength $1/\sigma$ of each Gaussian frequency density marked on top and the eddy ($2\pi R_d$) and sampling ($\Delta_{obs}$) scales dotted. (f--h) Hovm\"oller diagrams along the central row of the 54$^\circ$N HYCOM box: truth, and PG-FF-$\kappa$ with the dispersion-only and with the revisit-capped temporal bandwidth; dots are altimeter samples on that row. (i) RMSE over the 40-day window as a function of the time from a map node to the nearest overpass within $\Delta_{obs}/2$.}
+  \label{fig:mechanism}
+\end{figure*}
+
+\paragraph{Mechanism.}
+Two controlled fits show why (Fig.~\ref{fig:mechanism}).
+In space (panels a--e), one QG window observed along crossing tracks ($\Delta_{obs}=\nMechDobs$\,km) is fitted with the law's $\sigma^\ast$ and with a bandwidth four times smaller and larger.
+Too small a bandwidth cannot place energy at the eddy scale (NRMSE \nMechQgLow); too large a bandwidth fills the gaps between tracks with small-scale structure aligned with the sampling pattern (NRMSE \nMechQgHigh), the spectral overshoot that the verifier measures; $\sigma^\ast$ (NRMSE \nMechQgOpt) follows the true spectrum down to the sampling scale.
+In time (panels f--i), the 54$^\circ$N HYCOM box is fitted twice with PG-FF-$\kappa$, once with the revisit-capped $\sigma_t$ (\nMechStCap\,cycles\,day$^{-1}$) and once with the dispersion-only value (\nMechStDisp\,cycles\,day$^{-1}$).
+The higher temporal bandwidth fits the overpasses more closely (RMSE \nMechRmseZeroDisp\ against \nMechRmseZeroCap\,cm on the day of an overpass) but oscillates between them (\nMechRmseFarDisp\ against \nMechRmseFarCap\,cm one to eight days away) and is worse overall (NRMSE \nMechNrDisp\ against \nMechNrCap): a frequency that the revisit interval cannot constrain is a free parameter of the fit, not information.
+
+\subsection{With the right bandwidth, a plain network approaches DUACS (RQ3)}
 \label{sec:res-natl60}
 \begin{table}[t]
   \caption{2020a SSH-mapping data challenge (NATL60, four nadirs, 22 October--2 December 2012): $\mu$(RMSE), and the smallest resolved wavelength in space $\lambda_x$ ($^\circ$) and time $\lambda_t$ (days).
@@ -97,39 +133,7 @@ The zero-tuning rules are again too wide-band, although PG-FF-geo ($\mu=\nNatMuP
 PG-FF-$\kappa$ improves to $\mu=\nNatMuPgk$ and $\lambda_x=\nNatLxPgk^\circ$, but its temporal cap is too low for the fast Gulf Stream eddies ($\lambda_t=\nNatLtPgk$ days against \nNatLtFF{} for FF), whereas the geometric-mean variant, whose temporal bandwidth grows with $U_{\rm eff}$, matches the tuned FF ($\mu=\nNatMuPga$, $\lambda_x=\nNatLxPga^\circ$, $\lambda_t=\nNatLtPga$ days).
 None of our maps reaches the resolution of DUACS, MIOST or 4DVarNet, which use multi-scale covariances, dynamical priors or learned solvers.
 
-\subsection{Which parts of the rule matter, and why (Phase 4)}
-\label{sec:res-ablation}
-\begin{figure}[t]
-  \centering
-  \includegraphics[width=\columnwidth]{../figures/generated/fig3_ablation.pdf}
-  \caption{Ablations and counterfactuals of PG-FF-$\kappa$: relative change of NRMSE and of $\lambda_x$ (positive is worse) when one element of the rule is removed or replaced, per HYCOM box.
-  ``Frozen at 37$^\circ$N'' replaces a physical input by its 37$^\circ$N value (no entry for the 37$^\circ$N box itself); the last row reports the worse of the two possible $R_d$ swaps.
-  Colours saturate at $\pm30\%$.}
-  \label{fig:ablation}
-\end{figure}
-
-The ablations (Fig.~\ref{fig:ablation}) attribute most of the transfer gain to the temporal bandwidth, through the mechanism shown in Fig.~\ref{fig:mechanism}f--i.
-Replacing the rule's $\sigma_t$ by the value tuned at 37$^\circ$N costs \nAbNrFixedStHigh\% in NRMSE and \nAbLxFixedStHigh\% in $\lambda_x$ in the subpolar box, and removing the revisit cap costs \nAbNrNoCapHigh\% and \nAbLxNoCapHigh\%.
-The deformation radius matters less but in the predicted direction: giving the subpolar box the $R_d$ of the subtropical box degrades it by \nAbNrSwapLowHigh\% (NRMSE) and \nAbLxSwapLowHigh\% ($\lambda_x$), whereas swaps that leave the rule on its sampling-limited branch change nothing, as they should.
-Freezing the sampling inputs at their 37$^\circ$N values costs \nAbLxSampFrozenHigh\% in $\lambda_x$ in the subpolar box, and the surface-mode radius of \citet{lacasce2020surface} performs like the first-baroclinic radius (within \nAbNrLaCasceLow\%).
-Two optional modules of the plan fail the pre-registered pruning test (a gain of at least 3\%) and are not used: a power-law frequency density instead of a Gaussian one is worse by up to \nAbNrPowerLawHigh\% in NRMSE, and a Laplacian smoothness penalty (weight 0.05, a derivative regulariser in the spirit of \citealp{li2026continuous}) suppresses all resolved scales ($\lambda_x$ worse by more than 300\%).
-The counterfactual test of the plan therefore passes for $R_d$ only where the rule is physics-limited; in a 10-day-revisit constellation the revisit interval, not the deformation radius, carries most of the benefit.
-
-\begin{figure*}[t]
-  \centering
-  \includegraphics[width=\textwidth]{../figures/generated/fig_mechanism.pdf}
-  \caption{Mechanism of the bandwidth rule, from two controlled fits (QG: one fit per bandwidth; HYCOM: mean of three seeds). (a) QG truth ($R_d=15$\,km, $1000\times1000$\,km window) and crossing tracks; (b--d) FF reconstructions with $\sigma^\ast/4$, the law's $\sigma^\ast=C/\sqrt{R_d\Delta_{obs}}$ and $4\sigma^\ast$; (e) isotropic spectra, with the wavelength $1/\sigma$ of each Gaussian frequency density marked on top and the eddy ($2\pi R_d$) and sampling ($\Delta_{obs}$) scales dotted. (f--h) Hovm\"oller diagrams along the central row of the 54$^\circ$N HYCOM box: truth, and PG-FF-$\kappa$ with the dispersion-only and with the revisit-capped temporal bandwidth; dots are altimeter samples on that row. (i) RMSE over the 40-day window as a function of the time from a map node to the nearest overpass within $\Delta_{obs}/2$.}
-  \label{fig:mechanism}
-\end{figure*}
-
-\paragraph{Mechanism.}
-Two controlled fits show why (Fig.~\ref{fig:mechanism}).
-In space (panels a--e), one QG window observed along crossing tracks ($\Delta_{obs}=\nMechDobs$\,km) is fitted with the law's $\sigma^\ast$ and with a bandwidth four times smaller and larger.
-Too small a bandwidth cannot place energy at the eddy scale (NRMSE \nMechQgLow); too large a bandwidth fills the gaps between tracks with small-scale structure aligned with the sampling pattern (NRMSE \nMechQgHigh), the spectral overshoot that the verifier measures; $\sigma^\ast$ (NRMSE \nMechQgOpt) follows the true spectrum down to the sampling scale.
-In time (panels f--i), the 54$^\circ$N HYCOM box is fitted twice with PG-FF-$\kappa$, once with the revisit-capped $\sigma_t$ (\nMechStCap\,cycles\,day$^{-1}$) and once with the dispersion-only value (\nMechStDisp\,cycles\,day$^{-1}$).
-The higher temporal bandwidth fits the overpasses more closely (RMSE \nMechRmseZeroDisp\ against \nMechRmseZeroCap\,cm on the day of an overpass) but oscillates between them (\nMechRmseFarDisp\ against \nMechRmseFarCap\,cm one to eight days away) and is worse overall (NRMSE \nMechNrDisp\ against \nMechNrCap): a frequency that the revisit interval cannot constrain is a free parameter of the fit, not information.
-
-\subsection{Human--agent observation design (RQ4)}
+\subsection{An agent in the loop over-fits; held-out verification exposes it (RQ4)}
 \label{sec:res-glider}
 \begin{figure*}[t]
   \centering

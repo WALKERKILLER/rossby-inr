@@ -41,6 +41,13 @@ def records(stage):
     return out
 
 
+def oracle_records():
+    """Per-box oracle FF (scripts/phase2_transfer.py --stage oracle), if it has been run."""
+    p = Path("results/phase2_oracle.jsonl")
+    rows = [json.loads(x) for x in p.read_text().splitlines()] if p.exists() else []
+    return [r for r in rows if r.get("stage") == "oracle"]
+
+
 def figure2(day=20):
     P.setup()
     fig = plt.figure(figsize=(P.COL2, 4.5))
@@ -134,6 +141,7 @@ def table_transfer():
         ("pgffg", "PG-FF-geo", "PG-FF-geo (ours)"),
         ("pgffa", "PG-FF-geo-$\\kappa$", "PG-FF-geo-kappa (calibrated@MID)"),
     ]
+    oracle = {r["region"]: r for r in oracle_records()}
     lines = []
     for reg in REGIONS:
         rr = [next(x for x in rows if x["region"] == reg and x["method"] == n) for *_, n in meth]
@@ -155,6 +163,17 @@ def table_transfer():
             cells.append(f"{r['high_k_tail_overshoot_db']:+.0f}")
             first = NAMES[reg] if lab == "OI" else ""
             lines.append(f"{first} & {lab} & " + " & ".join(cells) + r" \\")
+        orc = oracle.get(reg)
+        if orc:  # reference only: tuned on this box's own truth, never marked best
+            sd = orc.get("nrmse_std")
+            cells = [
+                f"{orc['nrmse']:.3f}" + (f"$\\pm${sd:.3f}" if sd else ""),
+                f"{orc['eff_res_km']:.0f}",
+                f"{orc['vorticity_corr']:.2f}",
+                f"{orc['high_k_tail_overshoot_db']:+.0f}",
+            ]
+            lab = P.tr(r"\textit{FF, own-box oracle}", "FF（本海区理想调参）")  # CJK has no italic
+            lines.append(f" & {lab} & " + " & ".join(cells) + r" \\")
         if reg != REGIONS[-1]:
             lines.append(r"\middlehline")
     TABLES.mkdir(parents=True, exist_ok=True)

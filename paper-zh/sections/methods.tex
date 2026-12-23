@@ -15,7 +15,7 @@
 坐标采用物理单位（km、天）且只做中心化，因此以周/km 表示的带宽在任何区域含义相同。
 我们比较三种编码：高斯傅里叶特征（FF，$\mathbf B\sim\mathcal N(0,\mathrm{diag}(\sigma_x^2,\sigma_x^2,\sigma_t^2))$）、在 $2\sigma_x$ 处截断的幂律径向频率密度 $p(k)\propto k^{-3}$，以及第一层输入尺度起 $\sigma$ 作用的 SIREN。
 多个独立网络（不同 $\sigma$ 或随机种子）在一次批处理中同时训练，使带宽扫描的代价很低。
-PG-FF 指带宽由式~(\ref{eq:rule}) 给出的 FF 网络，其余完全相同。
+PG-FF（物理引导的 FF）就是同一个 FF 网络，只是带宽由式~(\ref{eq:rule}) 计算而非搜索得到，其余完全相同。
 
 \subsection{带宽规则的物理输入}
 \label{sec:inputs}
@@ -49,6 +49,7 @@ $U_{rms}=\sqrt2\,\mathrm{rms}(g f^{-1}\Delta\eta/\Delta s)$ 由同一天内相�
 PG-FF 从不接触任何真值。
 由于式~(\ref{eq:rule}) 的常数来自静态快照，我们还给出 PG-FF-$\kappa$：其全部常数乘以同一个因子 $\kappa$，该因子在湾流海区以与基线相同的真值权限选定，其他海区的物理输入保持不变。
 因此 PG-FF-$\kappa$ 只调一个标量，而每个基线调两个。
+作为任何实际系统都无法获得的上界，我们还在每个海区借助该海区自身的真值单独调参 FF（\textbf{本海区理想调参}）：先用一个随机种子在 $\sigma_x\in[2\times10^{-4},2\times10^{-3}]$\,cycles\,km$^{-1}$、$\sigma_t\in[0.001,0.03]$\,cycles\,day$^{-1}$ 的 $7\times5$ 网格上搜索，再用三个随机种子重新拟合最佳配置。
 指标在中间 40 天和三个随机种子上取平均。
 
 \paragraph{阶段 3：基准与滑翔机 OSSE（RQ3、RQ4）。}

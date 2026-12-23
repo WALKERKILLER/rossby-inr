@@ -1,8 +1,9 @@
 \conclusions
 \label{sec:conclusions}
-The bandwidth of a Fourier-feature INR for ocean mapping can be predicted from physical and observational scales, but not in the form we first proposed and not without one calibrated constant.
-(i) In QG turbulence the optimal spatial bandwidth follows $\sigma^\star=C/\sqrt{R_d\Delta_{obs}}$ with a nearly universal $C$ (RQ1, RQ2); a sharp switch between a physics-limited and a sampling-limited branch is not supported by held-out flows.
-(ii) In a realistic reanalysis, a rule calibrated with one scalar on one box transfers across latitude better than baselines tuned on that box, chiefly because the temporal bandwidth is tied to the revisit interval; the deformation radius adds a smaller, correctly signed effect (RQ3).
-(iii) On the community benchmark, a plain Fourier-feature network with a well-chosen bandwidth approaches the operational DUACS product in RMSE but not in resolved scale, and remains below learned and dynamical methods.
-(iv) A verifier-grounded human--agent loop for glider sampling was auditable but, at a three-glider budget, not better than random sampling on held-out episodes (RQ4).
-Every deviation from the written plan was triggered by verifier evidence and is logged in the decision trace.
+The bandwidth of a Fourier-feature INR for SSH mapping need not be searched region by region: it is set by the ocean and, at least as much, by how the ocean is sampled.
+(i) In QG turbulence the optimal spatial bandwidth follows $\sigma^\star=C/\sqrt{R_d\Delta_{obs}}$ with a nearly universal constant; neither scale alone predicts it, and held-out flows reject a sharp switch between a physics-limited and a sampling-limited regime (RQ1, RQ2).
+(ii) In space--time mapping with nadir altimetry the revisit interval is the binding scale; with one constant calibrated per observing system, the rule transfers across latitude and matches per-box tuning with the truth in the boxes it was not calibrated on, while $R_d$ adds a smaller, correctly signed effect (RQ3).
+(iii) The mechanism is generic: frequencies that the sampling cannot constrain are free parameters of the fit, not information.
+(iv) With the right bandwidth a plain Fourier-feature network approaches DUACS in RMSE score but not in resolved scale, and remains below learned and dynamical methods (RQ3).
+(v) A verifier-grounded human--agent loop for glider sampling over-fitted its development episodes; at a three-glider budget no strategy beat random sampling on held-out episodes (RQ4).
+These results suggest treating the observing system, and not only the dynamics, as the prior for the scales that a neural map may contain; wide-swath altimetry offers a direct test.
