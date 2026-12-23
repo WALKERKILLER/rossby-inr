@@ -239,7 +239,7 @@ def figure1(df, opt, alpha, beta, C, table, test):
             marker="x",
             color=P.MUTED,
             lw=0.8,
-            label=P.tr("family S (held out)", "S 族（留出）"),
+            label=P.tr("family S (held out)", "S 族（held-out）"),
         )
     a.set(
         xscale="log",
@@ -281,16 +281,16 @@ def figure1(df, opt, alpha, beta, C, table, test):
             [100 * t["S_median_regret"] for t in table],
             height=0.34,
             color=P.TOL_BRIGHT[6],
-            label=P.tr("family S (held out)", "S 族（留出）"),
+            label=P.tr("family S (held out)", "S 族（held-out）"),
         )
     a.set_yticks(yv, [lab[n] for n in names])
     a.invert_yaxis()
     a.set(
         xlabel=P.tr(
             r"median regret vs oracle $\sigma^\star$ (\%)",
-            r"相对最优 $\sigma^\star$ 的中位遗憾 (\%)",
+            r"相对 oracle $\sigma^\star$ 的中位 regret (\%)",
         ),
-        title=P.tr("(d) zero-tuning regret", "(d) 零调参遗憾"),
+        title=P.tr("(d) zero-tuning regret", "(d) 零调参 regret"),
     )
     a.legend(frameon=False, loc="lower right")
     fig.tight_layout()

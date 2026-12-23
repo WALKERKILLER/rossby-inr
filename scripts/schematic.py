@@ -495,7 +495,7 @@ def build(T, N):
         118,
         t(
             "<b>Held-out QG</b><br>family S (\\(\\xi=3\\))<br>median regret<br>",
-            "<b>留出 QG</b><br>S 族（\\(\\xi=3\\)）<br>中位遗憾<br>",
+            "<b>held-out QG</b><br>S 族（\\(\\xi=3\\)）<br>中位 regret<br>",
         )
         + f"geo {N['geo']:.0f}&#8201;% &#183; min {N['min']:.0f}&#8201;%<br>"
         + t(
@@ -839,7 +839,7 @@ def build(T, N):
         74,
         t(
             "\\(R_d\\)-scale spacing,<br>OW regimes,<br>glider kinematics,<br>approval",
-            "\\(R_d\\) 尺度间距，<br>OW 分区，<br>滑翔机运动学，<br>审批",
+            "\\(R_d\\) 尺度间距，<br>OW 分区，<br>glider 运动学，<br>审批",
         ),
         txt(12.5, P.MUTED, align="left", valign="top"),
     )
@@ -881,7 +881,7 @@ def build(T, N):
         y0 + 396,
         160,
         20,
-        t("<b>Glider deployment</b>", "<b>滑翔机部署</b>"),
+        t("<b>Glider deployment</b>", "<b>Glider 部署</b>"),
         txt(13.5, align="left"),
     )
     D.vertex(
@@ -891,7 +891,7 @@ def build(T, N):
         40,
         t(
             "3 gliders &#215; 15 days,<br>fixed speed budget",
-            "3 台滑翔机 &#215; 15 天，<br>固定航速预算",
+            "3 台 glider &#215; 15 天，<br>固定航速预算",
         ),
         txt(12.5, P.MUTED, align="left", valign="top"),
     )
@@ -913,7 +913,7 @@ def build(T, N):
         22,
         t(
             "new glider data join the observations &#8594; re-fit, re-verify (3 rounds per arm)",
-            "新的滑翔机数据并入观测 &#8594; 重新拟合、重新验证（每组 3 轮）",
+            "新的 glider 数据并入观测 &#8594; 重新拟合、重新验证（每组 3 轮）",
         ),
         txt(12.5, P.MUTED, extra="fontStyle=2;fillColor=#FFFFFF;"),
     )

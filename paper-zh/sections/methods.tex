@@ -4,7 +4,7 @@
 \begin{figure}[!htbp]
   \centering
   \includegraphics[width=\textwidth]{drawio/method-zh.pdf}
-  \caption{方法总览，所有缩略图均取自本研究的数据。(a) 阶段~1：在不同 $R_d$ 与采样条件的两层 QG 湍流上扫描带宽、定位最优带宽 $\sigma^\ast$ 并拟合标度律，在留出 QG 流场族选定其形式后冻结常数。(b) 接触任何真值之前即可获得的输入：图集给出的变形半径（红框为 HYCOM 测试海区）、高度计轨迹的观测间隔与重访间隔，以及由沿轨 SSH 坡度估计的涡旋速度。(c) 这些输入决定傅里叶特征 INR 的高斯频率密度 $p(\mathbf B)$ 在空间和时间上的宽度（式~\ref{eq:rule}）；流速与涡度由自动微分得到。(d) 确定性验证器为每张重构场打分；其 JSON 输出驱动一个闭环：书面物理先验与编程智能体（本文使用 Claude Code，任何编程智能体都可担任这一角色）在固定预算下设计滑翔机路径，随后把新样本并入观测并重新评分。}
+  \caption{方法总览，所有缩略图均取自本研究的数据。(a) 阶段~1：在不同 $R_d$ 与采样条件的两层 QG 湍流上扫描带宽、定位最优带宽 $\sigma^\ast$ 并拟合标度律，在held-out  QG 流场族选定其形式后冻结常数。(b) 接触任何真值之前即可获得的输入：图集给出的变形半径（红框为 HYCOM 测试海区）、高度计轨迹的观测间隔与重访间隔，以及由沿轨 SSH 坡度估计的涡旋速度。(c) 这些输入决定傅里叶特征 INR 的高斯频率密度 $p(\mathbf B)$ 在空间和时间上的宽度（式~\ref{eq:rule}）；流速与涡度由自动微分得到。(d) 确定性验证器为每张重构场打分；其 JSON 输出驱动一个闭环：书面物理先验与编程智能体（本文使用 Claude Code，任何编程智能体都可担任这一角色）在固定预算下设计glider路径，随后把新样本并入观测并重新评分。}
   \label{fig:method}
 \end{figure}
 
@@ -28,8 +28,8 @@ $U_{rms}=\sqrt2\,\mathrm{rms}(g f^{-1}\Delta\eta/\Delta s)$ 由同一天内相�
 上述各量均不使用真值。
 
 \subsection{确定性验证器}
-所有重构均由同一函数评分，并返回一个 JSON 结果包：归一化 RMSE（NRMSE，即 RMSE 除以真值标准差）；有效分辨率 $\lambda_x$，即各向同性谱的噪信比 $\mathrm{PSD}(\hat\eta-\eta)/\mathrm{PSD}(\eta)$ 达到 0.5 时的波长 \cite{ballarotta2019resolutions}；相对涡度 $\zeta=gf^{-1}\nabla^2\eta$ 的相关系数；观测奈奎斯特波数以上的功率超出（“高波数超调”，dB）；远离与靠近观测处的 RMSE 之比（盲区比）；以及按 Okubo--Weiss 分区（$W=s_n^2+s_s^2-\zeta^2$ \cite{okubo1970horizontal,weiss1991dynamics}）标注的三个最大误差斑块。
-在 NATL60 基准上，我们还按数据挑战赛的定义计算 $\mu$(RMSE)$=1-\mathrm{RMSE}/\mathrm{RMS}$，以及由 $(t,\mathrm{lon})$ 谱得到的可分辨尺度 $\lambda_x$（度）和 $\lambda_t$（天）\cite{datachallenge2020a}。
+所有重构均由同一函数评分，并返回一个 JSON 结果包：归一化 RMSE（NRMSE，即 RMSE 除以真值标准差）；有效分辨率 $\lambda_x$，即各向同性谱的 noise-to-signal ratio（NSR） $\mathrm{PSD}(\hat\eta-\eta)/\mathrm{PSD}(\eta)$ 达到 0.5 时的波长 \cite{ballarotta2019resolutions}；相对涡度 $\zeta=gf^{-1}\nabla^2\eta$ 的相关系数；观测奈奎斯特波数以上的功率超出（“高波数 overshoot”，dB）；远离与靠近观测处的 RMSE 之比（盲区比）；以及按 Okubo--Weiss 分区（$W=s_n^2+s_s^2-\zeta^2$ \cite{okubo1970horizontal,weiss1991dynamics}）标注的三个最大误差斑块。
+在 NATL60 基准上，我们还按 Data Challenge 的定义计算 $\mu$(RMSE)$=1-\mathrm{RMSE}/\mathrm{RMS}$，以及由 $(t,\mathrm{lon})$ 谱得到的可分辨尺度 $\lambda_x$（度）和 $\lambda_t$（天）\cite{datachallenge2020a}。
 
 \subsection{实验设计}
 \paragraph{阶段 1：QG 实验（RQ1、RQ2）。}
@@ -40,7 +40,7 @@ $U_{rms}=\sqrt2\,\mathrm{rms}(g f^{-1}\Delta\eta/\Delta s)$ 由同一天内相�
 经过 5 年（L 族）或 3 年（S 族）的起转后，把间隔 30 天的 SSH 快照切分为独立的 $1000\times1000$\,km 窗口（$\Delta x=3.9$\,km）。
 每个窗口用随机点（0.5\%--10\%，类似 Argo，另加仅用于实验室的 25\%）或交叉轨迹（间距 25--200\,km）观测，并以一个批处理集成联合拟合 14 个 FF 网络，$\sigma\in[3\times10^{-4},0.06]$\,周/km（1000 次 Adam 迭代）。
 最优 $\sigma^\star$ 由 $\log\sigma$ 上的抛物线插值确定。
-候选定律在 L 族上拟合，并以\textbf{遗憾}（regret）评价，即用预测带宽代替最优 $\sigma^\star$ 时 NRMSE 的相对超出量，分别在 L 族和留出的 S 族上计算。
+候选定律在 L 族上拟合，并以 \textbf{regret}评价，即用预测带宽代替最优 $\sigma^\star$ 时 NRMSE 的相对超出量，分别在 L 族和held-out 的 S 族上计算。
 
 \paragraph{阶段 2：跨纬度迁移（RQ3）。}
 我们从 HYCOM/NCODA 1/12$^\circ$ 全球再分析 \cite{hycom2015} 中取 2015 年 1 月 1 日至 2 月 28 日的逐日 SSH，选取三个 $1000\times1000$\,km 海区：副热带太平洋（16$^\circ$N，140$^\circ$W）、湾流延伸区（37$^\circ$N，55$^\circ$W）和冰岛海盆（54$^\circ$N，30$^\circ$W），并重插值到 8\,km 网格。
@@ -49,14 +49,14 @@ $U_{rms}=\sqrt2\,\mathrm{rms}(g f^{-1}\Delta\eta/\Delta s)$ 由同一天内相�
 PG-FF 从不接触任何真值。
 由于式~(\ref{eq:rule}) 的常数来自静态快照，我们还给出 PG-FF-$\kappa$：其全部常数乘以同一个因子 $\kappa$，该因子在湾流海区以与基线相同的真值权限选定，其他海区的物理输入保持不变。
 因此 PG-FF-$\kappa$ 只调一个标量，而每个基线调两个。
-作为任何实际系统都无法获得的上界，我们还在每个海区借助该海区自身的真值单独调参 FF（\textbf{本海区理想调参}）：先用一个随机种子在 $\sigma_x\in[2\times10^{-4},2\times10^{-3}]$\,cycles\,km$^{-1}$、$\sigma_t\in[0.001,0.03]$\,cycles\,day$^{-1}$ 的 $7\times5$ 网格上搜索，再用三个随机种子重新拟合最佳配置。
+作为任何实际系统都无法获得的上界，我们还在每个海区借助该海区自身的真值单独调参 FF（\textbf{本海区 oracle}）：先用一个随机种子在 $\sigma_x\in[2\times10^{-4},2\times10^{-3}]$\,cycles\,km$^{-1}$、$\sigma_t\in[0.001,0.03]$\,cycles\,day$^{-1}$ 的 $7\times5$ 网格上搜索，再用三个随机种子重新拟合最佳配置。
 指标在中间 40 天和三个随机种子上取平均。
 
-\paragraph{阶段 3：基准与滑翔机 OSSE（RQ3、RQ4）。}
-我们使用 2020a SSH 制图数据挑战赛 \cite{datachallenge2020a}：湾流区（33--43$^\circ$N，65--55$^\circ$W）的 NATL60 SSH \cite{ajayi2020spatial}，由四颗带仪器噪声的天底高度计采样，在 2012 年 10 月 22 日至 12 月 2 日的逐日 1/20$^\circ$ 场上评估。
-在同一数据上加入三台滑翔机（0.3\,m\,s$^{-1}$，15 天，每 4\,km 采集一个 SSH 样本，噪声 1\,cm）。
+\paragraph{阶段 3：基准与glider OSSE（RQ3、RQ4）。}
+我们使用 2020a SSH Mapping Data Challenge \cite{datachallenge2020a}：湾流区（33--43$^\circ$N，65--55$^\circ$W）的 NATL60 SSH \cite{ajayi2020spatial}，由四颗带仪器噪声的nadir 高度计采样，在 2012 年 10 月 22 日至 12 月 2 日的逐日 1/20$^\circ$ 场上评估。
+在同一数据上加入三台glider（0.3\,m\,s$^{-1}$，15 天，每 4\,km 采集一个 SSH 样本，噪声 1\,cm）。
 所有采样策略共用同一个贪心前瞻路径规划器，区别只在于输入的奖励图（第~\ref{sec:agent}~节）。
-策略在始于 2013 年 2、4、6、8 月 1 日的四个场景上开发，并在三个留出场景上只评估一次；留出场景分别始于 2012 年 10 月 22 日（挑战赛评估窗口的起点）、2012 年 11 月 22 日和 2013 年 9 月 1 日。
+策略在始于 2013 年 2、4、6、8 月 1 日的四个 episode上开发，并在三个held-out episode上只评估一次；held-out episode分别始于 2012 年 10 月 22 日（挑战赛评估窗口的起点）、2012 年 11 月 22 日和 2013 年 9 月 1 日。
 
 \paragraph{阶段 4：反事实实验。}
 把每个 HYCOM 海区的 $R_d$ 换成其他海区的值，其余保持不变；若增益来自物理尺度，性能应按式~(\ref{eq:rule}) 预测的方向变差。

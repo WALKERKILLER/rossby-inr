@@ -336,7 +336,7 @@ def fig_policy(D_dev=123, D_test=21):
         + P.tr(
             " (human+agent v2); greedy look-ahead planner, gliders $\\geq 2R_d$ apart, "
             "0.3 m s$^{-1}$, 15 days; gain = blind-zone RMSE reduction of the OI analysis",
-            "（人类 + 智能体 v2）；贪心前瞻规划，滑翔机间距 $\\geq 2R_d$，"
+            "（人类 + 智能体 v2）；贪心前瞻规划，glider 间距 $\\geq 2R_d$，"
             "0.3 m s$^{-1}$，15 天；增益 = OI 分析在盲区的 RMSE 降幅",
         ),
         ha="center",
@@ -370,7 +370,7 @@ def fig_policy(D_dev=123, D_test=21):
         + f" {gain('Random'):+.1f}\\%\n"
         + P.tr("Max-grad.", "最大梯度")
         + f" {gain('Max-gradient'):+.1f}\\%\n\n"
-        + P.tr("held-out test\n", "留出测试集\n")
+        + P.tr("held-out test\n", "held-out 测试集\n")
         + P.tr("H+A", "人机")
         + f" v2 {gain('human_agent:v2', 'test'):+.1f}\\%\n"
         + P.tr("Agent", "智能体")

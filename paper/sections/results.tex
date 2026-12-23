@@ -1,7 +1,7 @@
 \section{Results}
 \label{sec:results}
 
-\subsection{Neither scale alone: one constant sets the optimal bandwidth (RQ1, RQ2)}
+\subsection{Scaling of the optimal bandwidth with $R_d$ and $\Delta_{obs}$ (RQ1, RQ2)}
 \label{sec:res-qg}
 \begin{figure*}[t]
   \centering
@@ -33,7 +33,7 @@ On the held-out family S the difference is decisive: the median regret is \nRegS
 This verdict came late: Phases~2 and~3 were started when only the $R_d=15$\,km case of family S was available, on which the envelope was narrowly ahead (\nRegSFifteenMin\% against \nRegSFifteenGeo\%; the 40\,km case later gave \nRegSFortyMin\% against \nRegSFortyGeo\%).
 We therefore evaluate both forms throughout: PG-FF and PG-FF-$\kappa$ use the envelope, PG-FF-geo and PG-FF-geo-$\kappa$ use Eq.~(\ref{eq:geo}).
 
-\subsection{One constant per observing system transfers across latitude (RQ3)}
+\subsection{Transfer across latitude with a single calibrated constant (RQ3)}
 \label{sec:res-transfer}
 \begin{table}[t]
   \caption{Phase~2: reconstruction of HYCOM SSH from the simulated three-satellite constellation, averaged over 40 days (and three seeds for networks, $\pm$ one standard deviation).
@@ -64,7 +64,7 @@ We therefore evaluate both forms throughout: PG-FF and PG-FF-$\kappa$ use the en
 
 The physical inputs differ strongly between the boxes: $R_d=\nRdLow$, \nRdMid{} and \nRdHigh\,km, $\Delta_{obs}=\nDobsLow$, \nDobsMid{} and \nDobsHigh\,km, and $U_{rms}=\nUrmsLow$, \nUrmsMid{} and \nUrmsHigh\,km\,day$^{-1}$ from south to north, while the revisit interval is \nDtLow--\nDtHigh{} days everywhere.
 
-\emph{One constant, three boxes.}
+\emph{Calibrated transfer.}
 PG-FF-$\kappa$ multiplies the constants of Eq.~(\ref{eq:rule}) by one factor, $\kappa=\nKappaMin$, selected on the 37$^\circ$N box, and computes the bandwidths of the other two boxes from their own $R_d$, $\Delta_{obs}$, $U_{rms}$ and $\Delta t_{obs}$; no truth of those boxes is used.
 The informative reference is therefore not a baseline tuned elsewhere but the best that the same network can do in each box, i.e. FF tuned on that box's own truth (italic rows in Table~\ref{tab:transfer}).
 In both boxes that the rule was not calibrated on, PG-FF-$\kappa$ matches this own-box oracle: NRMSE \nNrLowPgk{} against \nNrLowOracle{} and $\lambda_x=\nLxLowPgk$ against \nLxLowOracle\,km at 16$^\circ$N, and NRMSE \nNrHighPgk{} against \nNrHighOracle{} and $\lambda_x=\nLxHighPgk$ against \nLxHighOracle\,km at 54$^\circ$N, differences of about 1\%, comparable to the spread between seeds.
@@ -74,11 +74,11 @@ The price of a single scalar appears in the calibration box itself, where the or
 Where the transfer comes from is not obvious from the table, because the spatial bandwidths of PG-FF-$\kappa$ (\nSxLowPgk, \nSxMidPgk{} and \nSxHighPgk$\times10^{-4}$\,cycles\,km$^{-1}$) bracket the tuned value of $7\times10^{-4}$, while its temporal bandwidth is everywhere about seven times smaller; Sect.~\ref{sec:res-ablation} separates the two.
 The geometric-mean law with its own factor ($\kappa=\nKappaGeo$) behaves like PG-FF-$\kappa$ in the subtropics but transfers less well to the subpolar box (NRMSE \nNrHighPga).
 
-\emph{What does not transfer.}
+\emph{Transfer without calibration.}
 With $\kappa=1$, i.e. with the QG constants unchanged, PG-FF and PG-FF-geo are the worst methods in every box: their bandwidths are 2--7 times larger than the optimum, and the excess appears as a positive high-$k$ overshoot of up to \nOsHighPg\,dB.
 The constant fitted to snapshots does not carry over to space--time mapping with 10-day revisits; it is a property of the observing system, not of the region (Sect.~\ref{sec:discussion}).
 
-\subsection{The revisit interval, not $R_d$, carries the transfer}
+\subsection{Ablations: roles of the revisit interval and of $R_d$}
 \label{sec:res-ablation}
 \begin{figure}[t]
   \centering
@@ -110,7 +110,7 @@ Too small a bandwidth cannot place energy at the eddy scale (NRMSE \nMechQgLow);
 In time (panels f--i), the 54$^\circ$N HYCOM box is fitted twice with PG-FF-$\kappa$, once with the revisit-capped $\sigma_t$ (\nMechStCap\,cycles\,day$^{-1}$) and once with the dispersion-only value (\nMechStDisp\,cycles\,day$^{-1}$).
 The higher temporal bandwidth fits the overpasses more closely (RMSE \nMechRmseZeroDisp\ against \nMechRmseZeroCap\,cm on the day of an overpass) but oscillates between them (\nMechRmseFarDisp\ against \nMechRmseFarCap\,cm one to eight days away) and is worse overall (NRMSE \nMechNrDisp\ against \nMechNrCap): a frequency that the revisit interval cannot constrain is a free parameter of the fit, not information.
 
-\subsection{With the right bandwidth, a plain network approaches DUACS (RQ3)}
+\subsection{Comparison on the 2020a SSH-mapping data challenge (RQ3)}
 \label{sec:res-natl60}
 \begin{table}[t]
   \caption{2020a SSH-mapping data challenge (NATL60, four nadirs, 22 October--2 December 2012): $\mu$(RMSE), and the smallest resolved wavelength in space $\lambda_x$ ($^\circ$) and time $\lambda_t$ (days).
@@ -133,7 +133,7 @@ The zero-tuning rules are again too wide-band, although PG-FF-geo ($\mu=\nNatMuP
 PG-FF-$\kappa$ improves to $\mu=\nNatMuPgk$ and $\lambda_x=\nNatLxPgk^\circ$, but its temporal cap is too low for the fast Gulf Stream eddies ($\lambda_t=\nNatLtPgk$ days against \nNatLtFF{} for FF), whereas the geometric-mean variant, whose temporal bandwidth grows with $U_{\rm eff}$, matches the tuned FF ($\mu=\nNatMuPga$, $\lambda_x=\nNatLxPga^\circ$, $\lambda_t=\nNatLtPga$ days).
 None of our maps reaches the resolution of DUACS, MIOST or 4DVarNet, which use multi-scale covariances, dynamical priors or learned solvers.
 
-\subsection{An agent in the loop over-fits; held-out verification exposes it (RQ4)}
+\subsection{Human--agent design of glider sampling (RQ4)}
 \label{sec:res-glider}
 \begin{figure*}[t]
   \centering

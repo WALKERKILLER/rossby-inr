@@ -172,7 +172,7 @@ def table_transfer():
                 f"{orc['vorticity_corr']:.2f}",
                 f"{orc['high_k_tail_overshoot_db']:+.0f}",
             ]
-            lab = P.tr(r"\textit{FF, own-box oracle}", "FF（本海区理想调参）")  # CJK has no italic
+            lab = P.tr(r"\textit{FF, own-box oracle}", "FF（本海区 oracle）")  # CJK has no italic
             lines.append(f" & {lab} & " + " & ".join(cells) + r" \\")
         if reg != REGIONS[-1]:
             lines.append(r"\middlehline")

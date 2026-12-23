@@ -1,12 +1,12 @@
 \section{引言}
 \label{sec:intro}
 
-卫星高度计沿相距数十至数百公里的狭窄星下点轨迹采样海表面高度（SSH），Argo 浮标和水下滑翔机则补充零散的点观测。
+卫星高度计沿相距数十至数百公里的狭窄星下点轨迹采样海表面高度（SSH），Argo 浮标和glider则补充零散的点观测。
 由这些数据生成连续场是一个插值问题，其难度由两个长度尺度决定：海洋信号的尺度与观测的间隔。
 DUACS 等业务化产品用最优插值（OI）和人工设计的协方差求解这一问题 \cite{bretherton1976technique,letraon1998improved}，其有效分辨率从高纬约 100\,km 到赤道附近约 800\,km 不等 \cite{ballarotta2019resolutions}。
 
 隐式神经表示（INR），即坐标网络 $f_\theta(x,y,t)\mapsto\eta$，近来被提出作为可扩展、无需网格的替代方案 \cite{johnson2022neural,li2026continuous}。
-其行为受频谱偏置支配 \cite{rahaman2019spectral}：普通多层感知机（MLP）先学习低频，而傅里叶特征编码 $\gamma(\mathbf v)=[\cos 2\pi\mathbf B\mathbf v,\sin 2\pi\mathbf B\mathbf v]$（$\mathbf B\sim\mathcal N(0,\sigma^2)$）把网络神经正切核的带宽移到尺度 $\sigma$ \cite{tancik2020fourier}。
+其行为受频谱偏置（spectral bias）支配 \cite{rahaman2019spectral}：普通多层感知机（MLP）先学习低频，而傅里叶特征编码 $\gamma(\mathbf v)=[\cos 2\pi\mathbf B\mathbf v,\sin 2\pi\mathbf B\mathbf v]$（$\mathbf B\sim\mathcal N(0,\sigma^2)$）把网络神经正切核（NTK）的带宽移到尺度 $\sigma$ \cite{tancik2020fourier}。
 因此，选择 $\sigma$ 就是选择重构场允许包含哪些空间尺度：$\sigma$ 过小会抹平锋面和涡旋，过大则让网络在轨迹间隙中虚构小尺度结构。
 目前的做法是逐区域网格搜索 $\sigma$（或 SIREN 的频率 $\omega_0$ \cite{sitzmann2020siren}），PINN 文献也指出，选择尺度“需要关于解的频率分布的先验知识” \cite{wang2021eigenvector}。
 
@@ -24,11 +24,11 @@ DUACS 等业务化产品用最优插值（OI）和人工设计的协方差求解
 本文只问一个问题：\textbf{最优带宽由什么决定？}并用受控实验回答它。
 答案以一种有启发性的方式偏离了物理优先的假设：
 \begin{itemize}
-  \item \textbf{两个尺度缺一不可。}在 QG 湍流中，最优值同时依赖两个长度，$\sigma^\star=C/\sqrt{R_d\Delta_{obs}}$。一个在不同 $R_d$ 间仅变化 \nCvC\% 的常数即可预测留出流场族的最优值，中位遗憾为 \nRegSGeo\%，与自由的三参数幂律（\nRegSFree\%）相当，远低于式~(\ref{eq:rule}) 的包络（\nRegSMin\%）和仅用 $R_d$ 的规律（\nRegSRdOnly\%）（第~\ref{sec:res-qg}~节）。
-  \item \textbf{在时空制图中，采样占主导。}对天底测高而言，起约束作用的尺度是重访间隔。只在真实再分析资料的一个海区标定单一常数的规则，在两个从未见过的海区与借助各海区自身真值调参的同一网络持平，而从标定海区迁移过来的带宽误差最多高 \nExLowFF\%、分辨率最多粗 \nExLxHighFF\%（第~\ref{sec:res-transfer}~节）。替换由重访间隔决定的时间带宽会使有效分辨率最多变差 \unsigned{\nAbLxFixedStHigh}\%，交换 $R_d$ 最多只变差 \unsigned{\nAbLxSwapLowHigh}\%（第~\ref{sec:res-ablation}~节）。常数需要针对每个观测系统标定一次（快照上的常数对 10 天重访偏大），但不必针对每个海区标定。
-  \item \textbf{原因。}采样无法约束的频率是拟合中的自由参数，而不是信息：网络会在空间上用沿轨迹的结构、在时间上用过境之间的振荡去填充它（第~\ref{sec:res-ablation}~节）。
+  \item \textbf{联合标度。}在 QG 湍流中，最优值同时依赖两个长度，$\sigma^\star=C/\sqrt{R_d\Delta_{obs}}$。一个在不同 $R_d$ 间仅变化 \nCvC\% 的常数即可预测held-out 流场族的最优值，中位regret为 \nRegSGeo\%，与自由的三参数幂律（\nRegSFree\%）相当，远低于式~(\ref{eq:rule}) 的包络（\nRegSMin\%）和仅用 $R_d$ 的规律（\nRegSRdOnly\%）（第~\ref{sec:res-qg}~节）。
+  \item \textbf{时空制图中的迁移。}对nadir 测高而言，起约束作用的尺度是重访间隔。只在真实再分析资料的一个海区标定单一常数的规则，在两个从未见过的海区与借助各海区自身真值调参的同一网络持平，而从标定海区迁移过来的带宽误差最多高 \nExLowFF\%、分辨率最多粗 \nExLxHighFF\%（第~\ref{sec:res-transfer}~节）。替换由重访间隔决定的时间带宽会使有效分辨率最多变差 \unsigned{\nAbLxFixedStHigh}\%，交换 $R_d$ 最多只变差 \unsigned{\nAbLxSwapLowHigh}\%（第~\ref{sec:res-ablation}~节）。常数需要针对每个观测系统标定一次（快照上的常数对 10 天重访偏大），但不必针对每个海区标定。
+  \item \textbf{机理。}采样无法约束的频率是拟合中的自由参数，而不是信息：网络会在空间上用沿轨迹的结构、在时间上用过境之间的振荡去填充它（第~\ref{sec:res-ablation}~节）。
 \end{itemize}
 另外两项结果为这一规则提供了参照。
-在 2020a SSH 制图数据挑战赛上，按此设定带宽的普通傅里叶特征网络在 RMSE 得分上接近业务化的 DUACS 产品，但可分辨尺度不及（第~\ref{sec:res-natl60}~节）。
-而当语言模型智能体在确定性验证器和书面物理先验的引导下设计滑翔机采样时，它提高了开发得分，却在留出场景上未能优于随机路径（第~\ref{sec:res-glider}~节）。
+在 2020a SSH Mapping Data Challenge上，按此设定带宽的普通傅里叶特征网络在 RMSE 得分上接近业务化的 DUACS 产品，但可分辨尺度不及（第~\ref{sec:res-natl60}~节）。
+而当语言模型智能体在确定性验证器和书面物理先验的引导下设计glider采样时，它提高了开发得分，却在held-out episode上未能优于随机路径（第~\ref{sec:res-glider}~节）。
 四个预注册的研究问题与上述结果对应：RQ1，$\sigma^\star$ 是否遵循关于 $R_d$ 的标度律；RQ2，当 $R_d$ 无法分辨时采样尺度是否接管；RQ3，冻结的规则能否迁移到真实海洋和社区基准；RQ4，验证器驱动的人–智能体闭环能否设计出优于简单启发式方法的采样方案。

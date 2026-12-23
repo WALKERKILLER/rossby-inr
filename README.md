@@ -1,4 +1,4 @@
-# rossby-inr — Sampling, not only physics, sets the bandwidth of neural SSH maps
+# rossby-inr — Deformation radius and observation sampling set the INR bandwidth for SSH mapping
 
 **Rossby-radius-constrained Fourier-feature implicit neural representations (INRs) for sparse
 ocean reconstruction, with a verifier-grounded human–agent observation-design loop.**

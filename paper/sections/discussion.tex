@@ -7,13 +7,13 @@ In kernel smoothing, the optimal kernel length shrinks with the data spacing as 
 The physics-first envelope instead assumes that one of the two lengths is irrelevant in each regime, which the optima in Fig.~\ref{fig:scaling}c contradict.
 In the realistic transfer the two forms trade places between boxes (Sect.~\ref{sec:res-transfer}), so there the form matters less than the constant discussed next.
 
-\subsection{The constant belongs to the observing system, not to the region}
+\subsection{Dependence of the constant on the observing system}
 The constant fitted on snapshots is not optimal for nadir altimetry, where each point is revisited only every 9--11 days and the field moves by several eddy diameters in between; transfer with no calibration at all therefore fails.
 Once one factor is calibrated for this constellation, however, the same factor serves boxes whose deformation radii differ by a factor of six and comes close to tuning each box on its own truth (Sect.~\ref{sec:res-transfer}).
 What changed between the laboratory and the reanalysis is the sampling regime (snapshots versus a 10-day revisit), not the region, so the calibration is needed once per observing system rather than once per region.
 Two routes could remove even this calibration: a space--time QG calibration with the same constellation sampler, or choosing $\kappa$ by withholding observed tracks, which needs no truth.
 
-\subsection{Sampling first, physics where it is resolved}
+\subsection{Implications for wide-swath altimetry}
 With today's constellation the sampling geometry, which is known exactly from the orbits, is a more useful prior for the bandwidth than the dynamics, which set the scale only where the data are dense enough to resolve it (Sect.~\ref{sec:res-ablation}).
 This yields a testable prediction for wide-swath altimetry.
 Within the swaths of SWOT the spacing $\Delta_{obs}$ falls well below $R_d$; the geometric-mean law then predicts that the optimal spatial bandwidth keeps rising as $\Delta_{obs}^{-1/2}$ instead of saturating at $1/R_d$ as the envelope would, while the long revisit should keep the temporal bandwidth sampling-limited.
@@ -22,7 +22,7 @@ Within the swaths of SWOT the spacing $\Delta_{obs}$ falls well below $R_d$; the
 Because $L_E/R_d$ varies only between \nLErdMin{} and \nLErdMax{} across our QG cases, the laboratory cannot tell $R_d$ and $L_E$ apart: the $L_E$ version of Eq.~(\ref{eq:geo}) collapses at least as well (coefficient of variation \nCvCLE\%).
 $R_d$ is nevertheless the practical input, because it is tabulated globally from hydrography while $L_E$ must itself be estimated from the field being mapped; separating the two requires QG runs in which $L_E/R_d$ is varied independently.
 
-\subsection{What the agent did and did not contribute}
+\subsection{Role of the agent}
 In the glider experiment the loop did what a search procedure does: it climbed the development score, and with four development episodes it over-fitted them.
 The pre-registered human priors made the development score worse but transferred slightly better; the difference is within the spread of random paths and is not claimed.
 Across the project, the decisive changes (the revisit cap on $\sigma_t$, the geometric-mean alternative to the envelope, the $\kappa$ protocol, the SIREN normalisation, the deterministic glider score) were triggered by verifier outputs that contradicted the plan, and each is logged with the evidence that triggered it.
