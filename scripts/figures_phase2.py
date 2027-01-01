@@ -1,5 +1,5 @@
 """Phase-2 figures (transfer maps + NSR spectra, ablation matrix, cross-task ranking) and the
-HYCOM table, all from the UTC-clock rerun in results/phase2_utc.jsonl."""
+HYCOM table, all from results/phase2_utc.jsonl (frames at their UTC times)."""
 
 from __future__ import annotations
 
@@ -137,13 +137,15 @@ def figure2(day=20):
 
 
 def table_transfer():
+    """Wide table: one row per method, the three boxes side by side."""
     rows = records("transfer")
     meth = METHODS + [
         ("pgffg", "PG-FF-geo", "PG-FF-geo (ours)"),
         ("pgffa", "PG-FF-geo-$\\kappa$", "PG-FF-geo-kappa (calibrated@MID)"),
     ]
     oracle = {r["region"]: r for r in oracle_records()}
-    lines = []
+    cells = {lab: [] for _, lab, _ in meth}
+    ref_cells = []
     for reg in REGIONS:
         rr = [next(x for x in rows if x["region"] == reg and x["method"] == n) for *_, n in meth]
         best = {  # best value per column within the region
@@ -152,33 +154,31 @@ def table_transfer():
             "vorticity_corr": max(r["vorticity_corr"] for r in rr),
         }
         for (_, lab, _), r in zip(meth, rr, strict=True):
-            sd = r.get("nrmse_std")
-            cells = []
+            c = []
             for k, txt in (
                 ("nrmse", f"{r['nrmse']:.3f}"),
                 ("eff_res_km", f"{r['eff_res_km']:.0f}"),
                 ("vorticity_corr", f"{r['vorticity_corr']:.2f}"),
             ):
-                cells.append(f"\\textbf{{{txt}}}" if np.isclose(r[k], best[k]) else txt)
-            cells[0] += f"$\\pm${sd:.3f}" if sd else ""
+                c.append(f"\\textbf{{{txt}}}" if np.isclose(r[k], best[k]) else txt)
+            sd = r.get("nrmse_std")
+            c[0] += f"$\\pm${sd:.3f}" if sd else ""
             lsd = r.get("eff_res_km_std")
-            cells[1] += f"$\\pm${lsd:.0f}" if lsd else ""
-            cells.append(f"{r['high_k_tail_overshoot_db']:+.0f}")
-            first = NAMES[reg] if lab == "OI" else ""
-            lines.append(f"{first} & {lab} & " + " & ".join(cells) + r" \\")
-        orc = oracle.get(reg)
-        if orc:  # reference only: tuned on this box's own truth, never marked best
-            sd = orc.get("nrmse_std")
-            cells = [
-                f"{orc['nrmse']:.3f}" + (f"$\\pm${sd:.3f}" if sd else ""),
-                f"{orc['eff_res_km']:.0f}$\\pm${orc['eff_res_km_std']:.0f}",
-                f"{orc['vorticity_corr']:.2f}",
-                f"{orc['high_k_tail_overshoot_db']:+.0f}",
-            ]
-            lab = P.tr(r"\textit{FF, reference}", "FF（本海区网格搜索参考）")
-            lines.append(f" & {lab} & " + " & ".join(cells) + r" \\")
-        if reg != REGIONS[-1]:
-            lines.append(r"\middlehline")
+            c[1] += f"$\\pm${lsd:.0f}" if lsd else ""
+            c.append(f"{r['high_k_tail_overshoot_db']:+.0f}".replace("-", "$-$"))
+            cells[lab] += c
+        orc = oracle[reg]  # reference only: tuned on this box's own truth, never marked best
+        sd = orc.get("nrmse_std")
+        ref_cells += [
+            f"{orc['nrmse']:.3f}" + (f"$\\pm${sd:.3f}" if sd else ""),
+            f"{orc['eff_res_km']:.0f}$\\pm${orc['eff_res_km_std']:.0f}",
+            f"{orc['vorticity_corr']:.2f}",
+            f"{orc['high_k_tail_overshoot_db']:+.0f}".replace("-", "$-$"),
+        ]
+    lines = [f"{lab} & " + " & ".join(c) + r" \\" for lab, c in cells.items()]
+    lab = P.tr(r"\textit{FF, reference}", "FF（本海区网格搜索参考）")
+    lines.append(r"\middlehline")
+    lines.append(f"{lab} & " + " & ".join(ref_cells) + r" \\")
     TABLES.mkdir(parents=True, exist_ok=True)
     lines.append(r"\bottomhline")  # inside the file: \noalign must follow a row directly
     (TABLES / "transfer.tex").write_text("\n".join(lines) + "\n")
@@ -266,41 +266,6 @@ def figure3():
     P.save(fig, "fig3_ablation")
 
 
-def table_clock():
-    """Appendix: NRMSE and lambda_x on the archived index clock vs the UTC clock."""
-
-    def load_rows(path):
-        rows = [json.loads(x) for x in Path(path).read_text().splitlines()]
-        out = {(r["region"], r["method"]): r for r in rows if r.get("stage") == "transfer"}
-        for r in rows:
-            if r.get("stage") == "oracle":
-                out[(r["region"], "ref")] = r
-        return out
-
-    idx = load_rows("results/phase2.jsonl")
-    for r in (json.loads(x) for x in Path("results/phase2_oracle.jsonl").read_text().splitlines()):
-        if r.get("stage") == "oracle":
-            idx[(r["region"], "ref")] = r
-    utc = load_rows(P2)
-    meth = [
-        ("OI (tuned@MID)", "OI"),
-        ("FF (tuned@MID)", "FF"),
-        ("SIREN (tuned@MID)", "SIREN"),
-        ("PG-FF-kappa (calibrated@MID)", "PG-FF-$\\kappa$"),
-        ("PG-FF-geo-kappa (calibrated@MID)", "PG-FF-geo-$\\kappa$"),
-        ("ref", P.tr("FF, reference", "FF，参考")),
-    ]
-    lines = []
-    for name, lab in meth:
-        cells = []
-        for reg in REGIONS:
-            a, b = idx.get((reg, name)), utc.get((reg, name))
-            cells += [f"{a['nrmse']:.3f}" if a else "--", f"{b['nrmse']:.3f}" if b else "--"]
-        lines.append(f"{lab} & " + " & ".join(cells) + r" \\")
-    lines.append(r"\bottomhline")
-    (TABLES / "clock.tex").write_text("\n".join(lines) + "\n")
-
-
 RANK = [  # (record name, label, colour key, marker)
     ("OI (tuned@MID)", "OI$^\\ast$", "OI", "o"),
     ("FF (tuned@MID)", "FF$^\\ast$", "FF", "o"),
@@ -351,7 +316,7 @@ def figure_ranking():
     a.plot([], [], "D", color=P.INK, ms=3.5, label="geo")
     a.plot([], [], "s", color=P.INK, mfc="white", ms=3.5, label="min")
     a.legend(frameon=False, fontsize=7, loc="lower right", handletextpad=0.1)
-    # (b) HYCOM, UTC clock: NRMSE relative to the region-specific grid-search reference
+    # (b) HYCOM: NRMSE relative to the region-specific grid-search reference
     a = ax[1]
     tr = {(r["region"], r["method"]): r for r in records("transfer")}
     ref = {r["region"]: r for r in oracle_records()}
@@ -466,7 +431,7 @@ def figure_kappa():
 
 
 if __name__ == "__main__":
-    what = sys.argv[1:] or ["fig2", "table", "fig3", "ranking", "clock", "kappa"]
+    what = sys.argv[1:] or ["fig2", "table", "fig3", "ranking", "kappa"]
     if "fig2" in what:
         figure2()
     if "table" in what:
@@ -475,7 +440,5 @@ if __name__ == "__main__":
         figure3()
     if "ranking" in what:
         figure_ranking()
-    if "clock" in what:
-        table_clock()
     if "kappa" in what:
         figure_kappa()

@@ -30,7 +30,7 @@ Because $L_E/R_d$ varies only between \nLErdMin{} and \nLErdMax{} across family 
 $R_d$ is the practical input, because it is tabulated globally from hydrography while $L_E$ must be estimated from the field being mapped; separating the two needs runs that change friction or criticality at fixed $R_d$, so that $L_E/R_d$ varies independently.
 
 \subsection{What the agent experiment measures}
-In the glider experiment the loop did what a search procedure does: it climbed the development score of the archived protocol and converged on a strategy that, once all strategies share one set of kinematics, behaves like the gradient heuristic.
+In the glider experiment the loop did what a search procedure does: it searched reward functions against a development score and produced strategies that behave like the gradient heuristic, and the one round that scored best on development did not keep its advantage on the test episodes.
 The comparison measures policy combinations, not the contribution of a human: the agent and human+agent rounds changed features, reward exponents and suppression scales together, and the human priors were written text, not online interventions.
 A sharper test would give the same planner the same number of evaluations under three proposal mechanisms (hand-written gradient rewards, random search over reward coefficients, and agent proposals), and cross the Okubo--Weiss term with the suppression scale in a factorial design.
 Gliders also measure temperature and salinity, not SSH; converting profiles to dynamic height requires a reference level and an error model that our idealised samples omit.
@@ -41,4 +41,4 @@ The QG evidence rests on one snapshot per configuration; the four quadrants of a
 The realistic test uses three boxes and one winter of the HYCOM reanalysis instead of the GLORYS reanalysis of the plan, one orbital phase of a noise-free constellation with idealised repeat-track geometry, and a $\kappa$ selected on one box with one seed.
 All networks share one architecture and training budget; their scores carry an optimisation noise of a few per cent that we average over three seeds, and the region-specific reference was searched with one seed.
 The benchmark covers one region, and our implementation of its metrics is not the official one.
-The glider experiment has three test episodes, idealised SSH samples, and development decisions taken under the archived kinematics, although every strategy was re-scored under the corrected ones; the ``human'' in the loop is a set of written priors.
+The glider experiment has three test episodes and idealised SSH samples, its rounds were chosen with a preliminary planner and re-scored with the shared one, and the ``human'' in the loop is a set of written priors.

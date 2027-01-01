@@ -1,11 +1,32 @@
 \appendix
-\section{Method overview}
-\label{app:overview}
+\section{Supplementary figures for the HYCOM and glider experiments}
+\label{app:figs}
+Figures~\ref{fig:transfer}--\ref{fig:policy} support Sects.~\ref{sec:res-transfer}, \ref{sec:res-ablation} and \ref{sec:res-glider}.
 \begin{figure*}[t]
   \centering
-  \includegraphics[width=\textwidth]{../figures/drawio/method.pdf}
-  \caption{Overview of the workflow; every thumbnail is drawn from the data of this study. (a) Phase~1: optimal bandwidths $\sigma^\ast$ are located by sweeps over QG snapshots with different $R_d$ and sampling; the min envelope and the geometric-mean law are fitted on family L and family S selects the form. (b) Inputs available before any truth is seen: the deformation radius from an atlas (red boxes: HYCOM test regions), the observation spacing and revisit interval of the altimeter tracks, and the eddy velocity from along-track SSH slopes. (c) They set the spatial and temporal widths of the Gaussian frequency density $p(\mathbf B)$ of a Fourier-feature INR (Eqs.~\ref{eq:rule}--\ref{eq:geo}); derivatives of scored maps are finite differences. (d) A deterministic verifier scores every map; its JSON output drives a loop in which written physical priors and a coding agent (here Claude Code) design glider paths under a fixed budget, after which the new samples are added and the analysis is re-scored. All text of this figure is converted to outlines.}
-  \label{fig:method}
+  \includegraphics[width=\textwidth]{../figures/generated/fig2_transfer.pdf}
+  \caption{HYCOM, one day of the scored window in each box.
+  Columns 1--3: SSH anomaly of the truth (with the tracks within $\pm5$ days), of FF tuned on the 37$^\circ$N box and of PG-FF-$\kappa$.
+  Columns 4--5: Laplacian of SSH ($\propto$ relative vorticity) of the truth and of PG-FF-$\kappa$, on the same colour scale.
+  Column 6: noise-to-signal ratio of the error spectrum for all methods; dashed: NSR\,=\,0.5, which defines $\lambda_x$; dotted: $2\pi R_d$.}
+  \label{fig:transfer}
+\end{figure*}
+\begin{figure}[t]
+  \centering
+  \includegraphics[width=\columnwidth]{../figures/generated/fig3_ablation.pdf}
+  \caption{Ablations and counterfactuals of PG-FF-$\kappa$: relative change of NRMSE and of $\lambda_x$ (positive is worse) when one element of the rule is removed or replaced, per HYCOM box.
+  ``Frozen at 37$^\circ$N'' replaces a physical input by its 37$^\circ$N value (no entry for the 37$^\circ$N box itself); the last row is the worse of the two $R_d$ swaps into each box (all six are given in Sect.~\ref{sec:res-ablation}).
+  With the Laplacian penalty $\lambda_x$ reaches the box size, so its values are lower bounds.
+  Colours saturate at $\pm30\%$.}
+  \label{fig:ablation}
+\end{figure}
+\begin{figure*}[t]
+  \centering
+  \includegraphics[width=\textwidth]{../figures/generated/fig_policy.pdf}
+  \caption{Anatomy of a sampling policy, on the first test episode.
+  (a) Ensemble-mean PG-FF-$\kappa$ map at deployment; (b) its gradient magnitude and (c) the strain-dominated part $W^+=\max(W,0)$ of the Okubo--Weiss parameter, both rescaled to $[0,1]$; (d) their combination by the final human+agent reward; (e) the three 15-day glider paths planned on it (dots: start); (f) the blind zone used for scoring (red), where the distance to the satellite tracks of the deployment period exceeds twice its median.
+  (g--k) Reward maps and paths of successive development rounds on the first development episode, titled with the mean development gain of each round over the four development episodes (agent-only arm: no access to $W$ or $R_d$; its round v0 is omitted); the right column lists the development gains of two reference strategies and the test gains of the final rounds (reductions relative to the satellite-only analysis).}
+  \label{fig:policy}
 \end{figure*}
 
 \section{Candidate laws on the QG laboratory}
@@ -58,83 +79,9 @@ The Fourier phases $2\pi\mathbf B\mathbf v$ reach $O(10^2)$\,rad and are always 
 SIREN uses $\omega_0=30$, the initialisation of \citet{sitzmann2020siren}, Adam with learning rate $10^{-4}$, and an input scaling that makes the standard deviation of the first-layer frequencies equal to $\sigma$, so that its bandwidth is directly comparable with Fourier features.
 OI uses a separable Gaussian covariance with relative noise variance $10^{-2}$ (Phase 2) or $5\times10^{-2}$ (noisy NATL60 data).
 
-\section{Protocol corrections}
-\label{app:protocol}
-An internal review of the first version of this study found four errors in the experimental protocol.
-All results in the main text use the corrected protocols; the archived results remain in the repository, and the numbers below compare the two.
-
-\paragraph{HYCOM clock}
-The archived pipeline placed frame $k$ at day $k$, although the 58 archived frames are 24, 27 or 30\,h apart.
-The simulated constellation therefore sampled the wrong instants, the time coordinate of the networks was compressed, and $\Delta t_{obs}$ was measured on the index clock.
-The corrected pipeline places every frame at its UTC time and samples SSH interpolated between frames (Sect.~\ref{sec:phase2}); the baselines, $\kappa$ and the region-specific references were all tuned again.
-The selected factor changed from \nIdxKappaMin{} to \nKappaMin{} for min and from \nIdxKappaGeo{} to \nKappaGeo{} for geo.
-Table~\ref{tab:clock} compares every method under the two clocks; the clock changes the inputs as well as the timing, so differences between the columns cannot be attributed to the timing alone.
-\begin{table}[h]
-  \caption{NRMSE of every HYCOM method under the archived index clock and the corrected UTC clock (networks: mean of three seeds).}
-  \label{tab:clock}
-  \centering\scriptsize
-  \setlength{\tabcolsep}{3pt}
-  \begin{tabular}{lcccccc}
-    \tophline
-    & \multicolumn{2}{c}{16$^\circ$N} & \multicolumn{2}{c}{37$^\circ$N} & \multicolumn{2}{c}{54$^\circ$N} \\
-    Method & index & UTC & index & UTC & index & UTC \\
-    \middlehline
-    \input{tables/clock.tex}
-  \end{tabular}
-\end{table}
-
-\paragraph{NATL60 time labels}
-The reference maps of the data challenge are daily means, which the archived evaluation placed at 00:00 of each day; the corrected evaluation places them at noon.
-With the earlier labels, $\mu$(RMSE) was \nZeroNatMuFF{} for FF, \nZeroNatMuPgk{} for PG-FF-$\kappa$ and \nZeroNatMuPga{} for PG-FF-geo-$\kappa$ (all with the index-clock tuning), against the values in Table~\ref{tab:natl60}.
-
-\paragraph{Glider kinematics}
-In the archived runs the random strategy drew its headings from an untruncated Gaussian and reversed at the domain margin, so 290 of its 4230 test turns exceeded the $45^\circ$ limit that bound the other strategies (69 of them reversals) and 87 of its 90 test paths broke the limit at least once; the other strategies searched different heading sets.
-The corrected planner gives all strategies one feasible heading set (Sect.~\ref{sec:agent}).
-In the archived runs the final human+agent strategy scored \nArchGlRelHaTwoTestDCB, \nArchGlRelHaTwoTestDFC{} and \nArchGlRelHaTwoTestDDDF\% relative to random on the three test episodes, against the corrected values in Fig.~\ref{fig:glider}.
-
-\paragraph{Anisotropic finite differences}
-The verifier used the $x$ spacing for both axes when it computed the Laplacian and the Okubo--Weiss parameter.
-The HYCOM grids are isotropic and unaffected, but on the NATL60 grid ($\Delta x=4.38$, $\Delta y=5.56$\,km) this distorted $\rho_\zeta$ and the Okubo--Weiss feature of the glider planner; both now use the spacing of each axis, and a unit test checks them on analytic fields.
-
-\section{Supplementary figures for the HYCOM and glider experiments}
-\label{app:figs}
-\begin{figure*}[p]
-  \centering
-  \includegraphics[width=\textwidth]{../figures/generated/fig2_transfer.pdf}
-  \caption{HYCOM on the UTC clock, one day of the scored window in each box.
-  Columns 1--3: SSH anomaly of the truth (with the tracks within $\pm5$ days), of FF tuned on the 37$^\circ$N box and of PG-FF-$\kappa$.
-  Columns 4--5: Laplacian of SSH ($\propto$ relative vorticity) of the truth and of PG-FF-$\kappa$, on the same colour scale.
-  Column 6: noise-to-signal ratio of the error spectrum for all methods; dashed: NSR\,=\,0.5, which defines $\lambda_x$; dotted: $2\pi R_d$.}
-  \label{fig:transfer}
-\end{figure*}
-\begin{figure}[t]
-  \centering
-  \includegraphics[width=\columnwidth]{../figures/generated/fig3_ablation.pdf}
-  \caption{Ablations and counterfactuals of PG-FF-$\kappa$ on the UTC clock: relative change of NRMSE and of $\lambda_x$ (positive is worse) when one element of the rule is removed or replaced, per HYCOM box.
-  ``Frozen at 37$^\circ$N'' replaces a physical input by its 37$^\circ$N value (no entry for the 37$^\circ$N box itself); the last row is the worse of the two $R_d$ swaps into each box (all six are given in Sect.~\ref{sec:res-ablation}).
-  With the Laplacian penalty $\lambda_x$ reaches the box size, so its values are lower bounds.
-  Colours saturate at $\pm30\%$.}
-  \label{fig:ablation}
-\end{figure}
-\begin{figure*}[t]
-  \centering
-  \includegraphics[width=\textwidth]{../figures/generated/fig_kappa.pdf}
-  \caption{Sensitivity of the calibrated rules to $\kappa$ on the UTC clock: NRMSE (mean $\pm$ standard deviation over three seeds) against $\kappa$ in each box for min (squares) and geo (diamonds).
-  Filled markers: the $\kappa$ selected on the 37$^\circ$N box by the single-seed calibration; dashed: FF region-specific reference; dotted: FF tuned at 37$^\circ$N (the two coincide at 16 and 37$^\circ$N).}
-  \label{fig:kappa}
-\end{figure*}
-\begin{figure*}[t]
-  \centering
-  \includegraphics[width=\textwidth]{../figures/generated/fig_policy.pdf}
-  \caption{Anatomy of a sampling policy, on the first test episode.
-  (a) Ensemble-mean PG-FF-$\kappa$ map at deployment; (b) its gradient magnitude and (c) the strain-dominated part $W^+=\max(W,0)$ of the Okubo--Weiss parameter, both rescaled to $[0,1]$; (d) their combination by the final human+agent reward; (e) the three 15-day glider paths planned on it (dots: start); (f) the blind zone used for scoring (red), where the distance to the satellite tracks of the deployment period exceeds twice its median.
-  (g--k) Reward maps and paths of successive development rounds on the first development episode, titled with the mean development gain of each round under the archived kinematics (agent-only arm: no access to $W$ or $R_d$; its round v0 is omitted); the right column lists reference gains under the archived kinematics and test gains of the final rounds under the corrected ones (reductions relative to the satellite-only analysis).}
-  \label{fig:policy}
-\end{figure*}
-
 \section{Acceptance criteria of the plan}
 \label{app:criteria}
-Table~\ref{tab:criteria} compares the pass lines that the project plan fixed before any experiment with the outcomes on the corrected protocols.
+Table~\ref{tab:criteria} compares the pass lines that the project plan fixed before any experiment with the outcomes.
 \begin{table*}[t]
   \caption{Pass lines of the project plan and outcomes.}
   \label{tab:criteria}
@@ -152,5 +99,3 @@ Table~\ref{tab:criteria} compares the pass lines that the project plan fixed bef
     \bottomhline
   \end{tabular}
 \end{table*}
-
-\clearpage % flush the appendix floats before the references

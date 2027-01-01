@@ -293,14 +293,13 @@ def fig_policy(D_dev=123, D_test=21):
 
     rd = load_chelton("data/raw/rd/chelton_rd.txt").box_median(LAT0, LON0, 500.0)
     P.setup()
-    # development rounds: archived protocol (as developed); test panels: corrected protocol
-    arch = [json.loads(x) for x in (RES / "phase3_glider.jsonl").read_text().splitlines()]
+    # all rounds and strategies scored with the shared feasible planner
     corr = [json.loads(x) for x in (RES / "phase3_glider_corrected.jsonl").read_text().splitlines()]
     gl = RES / "runs_glider" / "feasible-v1-noon"
 
-    def gain(pol, split="dev", rows=arch):
+    def gain(pol, split="dev", rows=corr):
         g = [r["blind_rmse_gain_pct"] for r in rows if r["policy"] == pol and r["split"] == split]
-        return np.mean(g) if g else np.nan
+        return round(float(np.mean(g)), 1) + 0.0 if g else np.nan  # no "-0.0"
 
     def feats(D, d=RES / "runs_glider", pat="*_4.npz"):
         return np.load(sorted(d.glob(f"features_D{D}_{pat}"))[-1])
@@ -393,7 +392,7 @@ def fig_policy(D_dev=123, D_test=21):
         color=P.MUTED,
     )
     # ---- evolution across rounds on a development episode
-    fd = dict(feats(D_dev)) | {"rd": rd}
+    fd = dict(feats(D_dev, gl, "*.npz")) | {"rd": rd}
     arms = [
         ("human_agent", "v0", HUMAN_AGENT),
         ("human_agent", "v1", HUMAN_AGENT),
@@ -406,7 +405,7 @@ def fig_policy(D_dev=123, D_test=21):
         R, _ = table[ver](fd)
         ax.imshow(R, cmap="magma", alpha=0.6, origin="lower", interpolation="bilinear")
         col = P.METHOD_COLORS["Human+Agent" if arm == "human_agent" else "Agent only"]
-        draw_paths(ax, paths(D_dev, f"{arm}_{ver}"), col)
+        draw_paths(ax, paths(D_dev, f"{arm}_{ver}", gl), col)
         name = P.tr("H+A", "人机") if arm == "human_agent" else P.tr("Agent", "智能体")
         pol = f"{arm}:{ver}"
         ax.set(xticks=[], yticks=[], xlim=(0, 199), ylim=(0, 199))
@@ -414,18 +413,18 @@ def fig_policy(D_dev=123, D_test=21):
     ax = fig.add_subplot(gs[1, 5])
     ax.set_axis_off()
     txt = (
-        P.tr("dev.\\ gain (archived)\n", "开发集增益（存档协议）\n")
+        P.tr("dev.\\ gain\n", "开发时段增益\n")
         + P.tr("Random", "随机")
         + f" {gain('Random'):+.1f}\\%\n"
         + P.tr("Max-grad.", "最大梯度")
         + f" {gain('Max-gradient'):+.1f}\\%\n\n"
-        + P.tr("test (corrected)\n", "测试时段（修正协议）\n")
+        + P.tr("test gain\n", "测试时段增益\n")
         + P.tr("Random", "随机")
-        + f" {gain('Random', 'test', corr):+.1f}\\%\n"
+        + f" {gain('Random', 'test'):+.1f}\\%\n"
         + P.tr("H+A", "人机")
-        + f" v2 {gain('human_agent:v2', 'test', corr):+.1f}\\%\n"
+        + f" v2 {gain('human_agent:v2', 'test'):+.1f}\\%\n"
         + P.tr("Agent", "智能体")
-        + f" v2 {gain('agent_only:v2', 'test', corr):+.1f}\\%"
+        + f" v2 {gain('agent_only:v2', 'test'):+.1f}\\%"
     )
     ax.text(
         0.02,

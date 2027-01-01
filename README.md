@@ -116,6 +116,10 @@ for split in test dev; do
   uv run python scripts/phase3_glider.py --arm agent_only --version v2 --episodes $split
   uv run python scripts/phase3_glider.py --arm human_agent --version v2 --episodes $split
 done
+for arm in agent_only human_agent; do  # intermediate development rounds
+  for v in v0 v1; do uv run python scripts/phase3_glider.py --arm $arm --version $v --episodes dev; done
+done
+uv run python scripts/phase3_glider.py --arm human_agent --version v1 --episodes test  # post-hoc check
 # archived protocols (frozen; their grids are recorded in the result files):
 #   phase2_transfer.py --clock index  -> results/phase2.jsonl (+ results/phase2_oracle.jsonl)
 #   phase3_natl60.py --time-offset 0 --tuned-from results/phase2.jsonl -> results/phase3_natl60.jsonl
@@ -128,9 +132,10 @@ for f in method method-zh; do
 done
 ```
 
-The glider development rounds (`--version v0`, `v1`) were run under the archived protocol and are
-kept in `results/phase3_glider.jsonl`; `docs/validation.md` and the trace record how they were
-chosen.
+The glider development rounds (`--version v0`, `v1`) were chosen under the archived protocol
+(`results/phase3_glider.jsonl`; `docs/validation.md` and the trace record how) and are re-scored
+with the shared feasible planner in `results/phase3_glider_corrected.jsonl`, together with a
+post-hoc test run of human+agent v1 that is not part of the frozen comparison.
 
 Every number quoted in the report is generated from `results/` by `scripts/make_numbers.py`;
 the generated figures and tables are committed so that CI can compile the report without GPUs.

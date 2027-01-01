@@ -1,12 +1,12 @@
 \section*{代码与数据可用性}
 全部代码、测试、持续集成流程、绘图脚本、结果文件以及人--智能体决策记录均位于项目仓库（私有 GitHub 仓库 \texttt{rossby-inr}，可向作者索取）。
-README 给出三条复现路径：用已提交的表格、图件与 \texttt{paper/generated/numbers.tex} 直接排版；由已提交的结果文件重新生成数字、表格与图件；从原始数据重跑全部实验（需数个 GPU 小时）。存档协议与修正协议写入不同的结果文件。
+README 给出三条复现路径：用已提交的表格、图件与 \texttt{paper/generated/numbers.tex} 直接排版；由已提交的结果文件重新生成数字、表格与图件；从原始数据重跑全部实验（需数个 GPU 小时）。
 所用数据均公开：HYCOM GOFS\,3.1 再分析（GLBv0.08/expt\_53.X，\url{https://www.hycom.org}）；\newcite{chelton1998rossby}（\url{https://ceoas.oregonstate.edu/rossby_radius}）与 \newcite{lacasce2020surface}（\url{https://doi.org/10.6084/m9.figshare.14336759}）的变形半径图集；2020a SSH Mapping Data Challenge \cite{datachallenge2020a}。
 QG 真值场可由 \texttt{scripts/gen\_qg.py} 重新生成。
 
 \section*{作者贡献}
-作者在实验开始前于书面计划中确定了研究问题、物理先验（变形半径标度、Okubo--Weiss 分区、glider 约束）和验收标准，并组织了对第一版的内部审稿。
-编程智能体 Claude Code（Anthropic，由 Claude 大语言模型驱动）对照文献检查了计划，实现了求解器、网络、验证器和各项实验，执行实验、归因失败、整合审稿修正并起草了论文；\texttt{logs/human\_agent\_trace.jsonl} 记录了主要决策及其依据。
+作者在实验开始前于书面计划中确定了研究问题、物理先验（变形半径标度、Okubo--Weiss 分区、glider 约束）和验收标准，并审阅了分析与稿件。
+编程智能体 Claude Code（Anthropic，由 Claude 大语言模型驱动）对照文献检查了计划，实现了求解器、网络、验证器和各项实验，执行实验、归因失败并起草了论文；\texttt{logs/human\_agent\_trace.jsonl} 记录了主要决策及其依据。
 作者对最终内容负责。
 
 \section*{利益冲突}

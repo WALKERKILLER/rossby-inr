@@ -38,7 +38,7 @@ $R_d=40$\,km 时中位数为 \nRegSFortyGeo\% 与 \nRegSFortyMin\%，geo 在 \nS
 
 原扫描中第 $k$ 个带宽使用随机种子 $k$，相邻网格点的初始化也不同，而 regret 来自插值而非重新拟合。
 为分离这两种效应，我们对 L 族的四个算例（$R_d=15$ 与 40\,km；5\% 随机点与 100\,km 轨迹）用 14 个带宽共用的三个随机种子重新扫描，并用同样的种子直接拟合两条规则预测的带宽。
-在 \nQgPairCases{} 个算例中，有 \nQgPairSameMin{} 个的种子平均网格最小值落在原网格点上。
+在 \nQgPairCases{} 个算例中，有 \nQgPairSameMin{} 个的种子平均网格最小值落在单种子扫描选出的网格点上。
 直接拟合没有一致的赢家：在 \nQgPairN{} 次种子配对比较中，geo 的 NRMSE 更低 \nQgPairGeoWins{} 次。
 相对种子平均网格最小值，在 min 明显偏离的算例中 geo 三个种子全胜（15\,km 随机点：\nQgPairExGeoBFRand\% 对 \nQgPairExMinBFRand\%；40\,km 轨迹：\nQgPairExGeoEATrack\% 对 \nQgPairExMinEATrack\%），在两条规则都接近最优的算例中三个种子全负（15\,km 轨迹：\nQgPairExGeoBFTrack\% 对 \nQgPairExMinBFTrack\%；40\,km 随机点：\nQgPairExGeoEARand\% 对 \nQgPairExMinEARand\%）。
 因此在 QG 实验中，geo 主要起到防止大幅失配的作用，而不是处处更优。
@@ -48,7 +48,7 @@ $R_d=40$\,km 时中位数为 \nRegSFortyGeo\% 与 \nRegSFortyMin\%，geo 在 \nS
   \includegraphics[width=\textwidth]{generated-zh/fig_ranking.pdf}
   \caption{两条规则从 QG 快照到时空重构的排名变化。
   (a) QG：在四个 L 族案例中，用 min 与 geo 带宽直接拟合的 NRMSE 相对种子平均网格最小值的增量（三个配对种子）。
-  (b) UTC 时标下的 HYCOM：各方法在各海区的 NRMSE 与 FF 本海区网格搜索参考之比（每行自上而下依次为 16、37 和 54$^\circ$N；空心为 37$^\circ$N 标定海区）；误差棒为种子标准差；$^\ast$ 表示在 37$^\circ$N 调参。
+  (b) HYCOM：各方法在各海区的 NRMSE 与 FF 本海区网格搜索参考之比（每行自上而下依次为 16、37 和 54$^\circ$N；空心为 37$^\circ$N 标定海区）；误差棒为种子标准差；$^\ast$ 表示在 37$^\circ$N 调参。
   (c) NATL60 基准：各方法的本地 $\mu$(RMSE)（越高越好）；点线为组织方用其自身指标实现报告的榜单值，仅供量级参考。}
   \label{fig:ranking}
 \end{figure*}
@@ -56,17 +56,18 @@ $R_d=40$\,km 时中位数为 \nRegSFortyGeo\% 与 \nRegSFortyMin\%，geo 在 \nS
 \subsection{HYCOM：标定必不可少，而调参所得带宽的迁移效果与规则相当（RQ3）}
 \label{sec:res-transfer}
 \begin{table}[t]
-  \caption{阶段~2：在 UTC 时标下由模拟三星星座观测重构 HYCOM SSH，在 40 个评分帧上平均（网络为三个种子的均值 $\pm$ 标准差）。
+  \caption{阶段~2：由模拟三星星座观测重构 HYCOM SSH，在 40 个评分帧上平均（网络为三个种子的均值 $\pm$ 标准差）。
   OI、FF 和 SIREN 只借助 37$^\circ$N 海区的真值调参，然后原样应用；PG-FF（min）和 PG-FF-geo 使用 QG 常数（$\kappa=1$），不使用真值；PG-FF-$\kappa$ 和 PG-FF-geo-$\kappa$ 把各自规则的常数乘以一个在 37$^\circ$N 海区选定的因子。
   斜体：按各海区自身真值调参的 FF（本海区网格搜索参考），实际部署的系统无法获得；它是近似值，并非上界。
   $\lambda_x$：有效分辨率（km，越大越粗）；$\rho_\zeta$：涡度相关；OS：观测 Nyquist 波数以上的功率过量（dB，负值表示小尺度功率不足）。
   粗体：各海区各列最优（不含参考）。}
   \label{tab:transfer}
   \centering\scriptsize
-  \setlength{\tabcolsep}{3pt}
-  \begin{tabular}{llcccc}
+  \setlength{\tabcolsep}{2.5pt}
+  \begin{tabular}{lcccccccccccc}
     \tophline
-    海区 & 方法 & NRMSE & $\lambda_x$ & $\rho_\zeta$ & OS \\
+    & \multicolumn{4}{c}{16$^\circ$N 太平洋} & \multicolumn{4}{c}{37$^\circ$N 湾流（标定海区）} & \multicolumn{4}{c}{54$^\circ$N 冰岛海盆} \\
+    方法 & NRMSE & $\lambda_x$ & $\rho_\zeta$ & OS & NRMSE & $\lambda_x$ & $\rho_\zeta$ & OS & NRMSE & $\lambda_x$ & $\rho_\zeta$ & OS \\
     \middlehline
     \input{tables/transfer.tex}
   \end{tabular}
@@ -88,11 +89,19 @@ PG-FF-geo-$\kappa$ 与迁移 FF 之差在种子离散范围内（$\pm$\nNrSdHigh
 因此这一检验并未显示任一规则优于迁移的带宽；它显示的是，标定后的规则避免了未标定规则的大误差。
 标定后 geo 在每个海区的 NRMSE 都更低：16$^\circ$N 处差值小于种子离散，54$^\circ$N 处最明显（\nNrHighPga{} 对 \nNrHighPgk），方向与 QG 选型一致。
 
+\begin{figure*}[t]
+  \centering
+  \includegraphics[width=\textwidth]{generated-zh/fig_kappa.pdf}
+  \caption{标定规则对 $\kappa$ 的敏感性：各海区 min（方块）与 geo（菱形）的 NRMSE（三个种子的均值 $\pm$ 标准差）随 $\kappa$ 的变化。
+  实心符号：在 37$^\circ$N 海区由单种子标定选出的 $\kappa$；虚线：FF 本海区网格搜索参考；点线：在 37$^\circ$N 调参的 FF（二者在 16 与 37$^\circ$N 重合）。}
+  \label{fig:kappa}
+\end{figure*}
+
 迁移之所以容易，是因为带宽一旦足够小，误差就几乎不再随它变化。
 标定后的空间带宽相当于每个 1000\,km 海区 \nSxLLowPgk--\nSxLMidPgk{}（min）和 \nSxLLowPga--\nSxLMidPga{}（geo）个周期，而调参所得 FF 为 \nSxLMidFF，54$^\circ$N 参考为 \nSxLHighOracle。
 此时大多数傅里叶特征在海区内变化不到一个周期，编码近似于坐标的光滑函数，图中的小尺度结构由 MLP 产生，而不是由 $\sigma$ 选定。
 在 37$^\circ$N 的调参网格中，对每个 $\sigma_x\le\nTuneFFFlatSx\times10^{-4}$\,cycles\,km$^{-1}$，FF 在各 $\sigma_t$ 上的最优误差都在最小值的 2\% 以内，而在 $\nTuneFFSxA\times10^{-4}$ 和 $\nTuneFFSxB\times10^{-4}$ 处分别高 \nTuneFFExA\% 和 \nTuneFFExB\%；因此标定海区主要从上方约束带宽。
-在每个海区用三个种子扫描 $\kappa$，结果印证了这一图景（附录图~\ref{fig:kappa}）。
+在每个海区用三个种子扫描 $\kappa$，结果印证了这一图景（图~\ref{fig:kappa}）。
 在 37$^\circ$N，$\kappa$ 在 0.05 到 0.2 之间时，两条规则的误差都在最小值的几个百分点以内，超过这一范围后上升；单种子选出的因子也正是那里的三种子最优值（$\kappa=\nKsBestMinMid$ 和 \nKsBestGeoMid）。
 最优因子并非在每个海区都相同。
 在 54$^\circ$N，最优值移向更大的因子（min 为 \nKsBestMinHigh，geo 为 \nKsBestGeoHigh），此时两条规则都达到参考水平（NRMSE \nKsBestNrMinHigh{} 和 \nKsBestNrGeoHigh）；使用 37$^\circ$N 的因子在那里分别损失 \nKsLossMinHigh\%（min）和 \nKsLossGeoHigh\%（geo）。
@@ -107,10 +116,9 @@ PG-FF-geo-$\kappa$ 与迁移 FF 之差在种子离散范围内（$\pm$\nNrSdHigh
 
 \subsection{消融：时间带宽与 $R_d$}
 \label{sec:res-ablation}
-在修正后的时标下，标定后的 min 规则中没有任何单一要素能使误差变化超过几个百分点（附录图~\ref{fig:ablation}）。
+标定后的 min 规则中没有任何单一要素能使误差变化超过几个百分点（附录图~\ref{fig:ablation}）。
 去掉 $\sigma_t$ 的重访上限，自南向北使 NRMSE 变化 \nAbNrNoCapLow、\nAbNrNoCapMid{} 和 \nAbNrNoCapHigh\%；把 $\sigma_t$ 固定为 37$^\circ$N 的调参值，变化为 \nAbNrFixedStLow、\nAbNrFixedStMid{} 和 \nAbNrFixedStHigh\%；固定为规则自身在 37$^\circ$N 的取值，在另两个海区的变化为 \nAbNrFixedStRuleLow{} 和 \nAbNrFixedStRuleHigh\%。
 这些变化与种子离散相当，而且较高的时间带宽反而略好。
-存档的帧序时标结果曾把迁移收益主要归于重访上限（在 54$^\circ$N 去掉上限会使 NRMSE 增加 \unsigned{\nIdxAbNrNoCapHigh}\%）；这一归因在时标修正后不再成立，我们予以撤回。
 
 变形半径只在 $\alpha/R_d<\beta/\Delta_{obs}$ 时进入标定后的 min 规则，即只在 16$^\circ$N（$R_d=\nRdLow$\,km）；其他海区由采样项决定。
 把 37$^\circ$N 或 54$^\circ$N 的半径赋给 16$^\circ$N 海区，使其 NRMSE 变化 \nAbNrSwapMidLow{} 和 \nAbNrSwapHighLow\%；其余四种有向置换的变化为 \nAbNrSwapLowMid、\nAbNrSwapHighMid、\nAbNrSwapLowHigh{} 和 \nAbNrSwapMidHigh\%（依次为 37$^\circ$N 取 16、54$^\circ$N 的半径，54$^\circ$N 取 16、37$^\circ$N 的半径）。
@@ -125,7 +133,7 @@ PG-FF-geo-$\kappa$ 与迁移 FF 之差在种子离散范围内（$\pm$\nNrSdHigh
   \includegraphics[width=\textwidth]{generated-zh/fig_mechanism.pdf}
   \caption{在采样未约束的频率上，空间带宽起作用；而时间带宽对再分析重构没有可测的影响。
   (a) QG 真值（$R_d=15$\,km，$1000\times1000$\,km 窗口）与交叉轨道；(b--d) 分别以 $\sigma^\ast/4$、geo 带宽 $\sigma^\ast$ 和 $4\sigma^\ast$ 拟合的 FF 重构（各拟合一次）；(e) 各向同性功率谱，顶部标出各高斯频率密度的 $1/\sigma$，点线为涡旋尺度（$2\pi R_d$）与采样尺度（$\Delta_{obs}$）。
-  (f--h) UTC 时标下 54$^\circ$N HYCOM 海区中央一行的 Hovm\"oller 图：真值，以及采用仅频散 $\sigma_t$ 和重访上限 $\sigma_t$ 的 PG-FF-$\kappa$（三个种子的平均）；点为该行上的高度计采样。
+  (f--h) 54$^\circ$N HYCOM 海区中央一行的 Hovm\"oller 图：真值，以及采用仅频散 $\sigma_t$ 和重访上限 $\sigma_t$ 的 PG-FF-$\kappa$（三个种子的平均）；点为该行上的高度计采样。
   (i) 四种时间带宽下，40 个评分帧的 RMSE 随网格点到 $\Delta_{obs}/2$ 范围内最近过境时间的变化（按一天分箱）；灰字为各箱的评分节点占比。}
   \label{fig:mechanism}
 \end{figure*}
@@ -138,7 +146,6 @@ PG-FF-geo-$\kappa$ 与迁移 FF 之差在种子离散范围内（$\pm$\nNrSdHigh
 在时间上（f--i），54$^\circ$N 海区用介于 \nMechStCap{} 与 0.004\,cycles\,day$^{-1}$ 之间的四种时间带宽拟合：重访上限值、规则在 37$^\circ$N 的取值、仅频散值，以及在 37$^\circ$N 调参的 FF 所用值。
 四个重构几乎无法区分：NRMSE 分别为 \nMechNrCap、\nMechNrMidSt、\nMechNrDisp{} 和 \nMechNrFF；过境当天的 RMSE 为 \nMechRmseZeroFF--\nMechRmseZeroCap\,cm，距过境一至八天时约为 \nMechRmseFarCap\,cm。
 即便是其中最大的带宽，抽到的频率也很少快于每 80 天一个周期，比 40 天的评分窗口还长，因此没有一种能在两次过境之间振荡。
-存档的帧序时标结果中，标定因子大三倍，仅频散带宽确实在过境之间振荡；这一现象在修正后不再出现。
 任何时间带宽都无法消除的误差，有一部分来自真值本身：54$^\circ$N 海区平均 SSH 逐帧变化（标准差 \nFrameMeanSdHigh\,cm，最大单步变化 \nFrameMeanJumpHigh\,cm，而平均空间标准差为 \nSpatialSdHigh\,cm），在 (f) 中表现为水平条纹；每天只经过几条轨道的观测无法跟踪这种变化。
 
 \subsection{2020a SSH 制图数据挑战赛（RQ3）}
@@ -170,7 +177,7 @@ PG-FF-geo-$\kappa$ 与迁移 FF 之差在种子离散范围内（$\pm$\nNrSdHigh
 \begin{figure*}[t]
   \centering
   \includegraphics[width=\textwidth]{generated-zh/fig4_glider.pdf}
-  \caption{沿梯度规划的 glider 路径比随机路径好，但只好盲区误差的几个百分点，远低于 15\% 的目标；智能体也没有改进梯度启发式（NATL60 OSSE，修正后的运动学）。
+  \caption{沿梯度规划的 glider 路径比随机路径好，但只好盲区误差的几个百分点，远低于 15\% 的目标；智能体也没有改进梯度启发式（NATL60 OSSE）。
   (a) 第一次测试部署：部署前 PG-FF-$\kappa$ 场的 Okubo--Weiss 参数（红：应变主导，蓝：涡核）、盲区（灰）以及各策略三台 glider 的 15 天路径（颜色同 b；重合的路径互相遮挡）。
   (b) 各测试时段中，盲区 RMSE 相对同一时段随机部署均值的降幅 $100(g-r)/(100-r)$；灰点为同一标尺下的各次随机部署。
   (c) 各最终策略在四个开发时段（空心）与三个测试时段（实心）上的平均值；横线为各时段的取值范围。}
@@ -182,7 +189,8 @@ PG-FF-geo-$\kappa$ 与迁移 FF 之差在种子离散范围内（$\pm$\nNrSdHigh
 相对随机路径，三种沿重构梯度规划的策略在 \nGlNEpTest{} 个测试时段上的平均收益为 \nGlRelGradTest\%（最大梯度）、\nGlRelAgTwoTest\%（仅智能体）和 \nGlRelHaTwoTest\%（人+智能体），分别优于同一时段 \nGlRandPairsTest{} 次随机部署中的 \nGlBeatsRandGradTest、\nGlBeatsRandAgTwoTest{} 和 \nGlBeatsRandHaTwoTest{} 次；最大集合离散度策略的收益为 \nGlRelVarTest\%。
 三种梯度策略的先后次序随时段而变：第二个测试时段由仅智能体和最大梯度领先（\nGlRelAgTwoTestDFC{} 与 \nGlRelGradTestDFC\%），第一和第三个时段由人+智能体领先（\nGlRelHaTwoTestDCB{} 与 \nGlRelHaTwoTestDDDF\%）。
 仅智能体策略与启发式一样把 glider 放在梯度最陡处，在两个划分上的得分也与之相近。
-书面人类先验（Okubo--Weiss 加权和按 $R_d$ 缩放的已访问奖励抑制）没有改进启发式：在开发时段上，人+智能体相对随机的收益为 \nGlRelHaTwoDev\%，最大梯度为 \nGlRelGradDev\%。
+书面人类先验（Okubo--Weiss 加权和按 $R_d$ 缩放的已访问奖励抑制）没有改进启发式：在开发时段上，冻结的人+智能体轮次相对随机的收益为 \nGlRelHaTwoDev\%，最大梯度为 \nGlRelGradDev\%。
+它的前一轮（v1，抑制尺度 $2\pi R_d$）在所有轮次中开发收益最高（\nGlRelHaOneDev\%），但这一优势没有推广：在比较结束后补做的测试评分中，它的收益为 \nGlRelHaOneTest\%，只优于 \nGlRandPairsTest{} 次随机部署中的 \nGlBeatsRandHaOneTest{} 次。
+各轮次是在开发期间用一个初步规划器选定的，其中随机基线不受转向限制；若采用本文全部得分所用的共享规划器，人+智能体组冻结的将是 v1 而不是 v2（附录图~\ref{fig:policy}）。
 没有策略接近计划中 15\% 的目标；最好的平均值也比目标低一个数量级。
 在这一预算下，闭环是可审计的，每个提议及其验证器结果都记录在轨迹中，但它没有找到优于一行代码启发式的策略。
-开发轮次本身是在存档运动学下进行的（附录~\ref{app:protocol}）；图~\ref{fig:glider} 中的所有策略均已在修正后的运动学下重新评分。

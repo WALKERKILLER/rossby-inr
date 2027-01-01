@@ -1,7 +1,13 @@
 \section{Methods}
 \label{sec:methods}
+\begin{figure*}[t]
+  \centering
+  \includegraphics[width=\textwidth]{../figures/drawio/method.pdf}
+  \caption{Overview of the workflow; every thumbnail is drawn from the data of this study. (a) Phase~1: optimal bandwidths $\sigma^\ast$ are located by sweeps over QG snapshots with different $R_d$ and sampling; the min envelope and the geometric-mean law are fitted on family L and family S selects the form. (b) Inputs available before any truth is seen: the deformation radius from an atlas (red boxes: HYCOM test regions), the observation spacing and revisit interval of the altimeter tracks, and the eddy velocity from along-track SSH slopes. (c) They set the spatial and temporal widths of the Gaussian frequency density $p(\mathbf B)$ of a Fourier-feature INR (Eqs.~\ref{eq:rule}--\ref{eq:geo}); derivatives of scored maps are finite differences. (d) A deterministic verifier scores every map; its JSON output drives a loop in which written physical priors and a coding agent (here Claude Code) design glider paths under a fixed budget, after which the new samples are added and the analysis is re-scored.}
+  \label{fig:method}
+\end{figure*}
 
-The workflow has four phases (overview in Appendix Fig.~\ref{fig:method}): bandwidth sweeps on quasi-geostrophic (QG) snapshots, transfer to space--time mapping of a reanalysis, a community benchmark with a glider sampling experiment, and counterfactuals.
+The workflow has four phases (Fig.~\ref{fig:method}): bandwidth sweeps on quasi-geostrophic (QG) snapshots, transfer to space--time mapping of a reanalysis, a community benchmark with a glider sampling experiment, and counterfactuals.
 
 \subsection{Network, bandwidth and units}
 All INRs share one backbone: Fourier features with $m=128$ frequencies, followed by a four-layer MLP of width 256 with SiLU activations (about $2\times10^5$ parameters), trained with Adam (learning rate $10^{-3}$, cosine decay) on the mean-squared misfit to the standardised observations.
@@ -57,7 +63,7 @@ Because seed and bandwidth change together along a curve, we refitted four cases
 \paragraph{Phase 2: transfer across latitude (RQ3)}
 \label{sec:phase2}
 We take SSH from the HYCOM/NCODA 1/12$^\circ$ reanalysis \citep{hycom2015} for 1 January--28 February 2015 in three $1000\times1000$\,km boxes: subtropical Pacific (16$^\circ$N, 140$^\circ$W), Gulf Stream extension (37$^\circ$N, 55$^\circ$W) and Iceland Basin (54$^\circ$N, 30$^\circ$W), regridded to 8\,km.
-The 58 archived frames are not equally spaced (46 steps of 24\,h, 8 of 27\,h and 3 of 30\,h); every frame is placed at its UTC time.
+The 58 available frames are not equally spaced (46 steps of 24\,h, 8 of 27\,h and 3 of 30\,h); every frame is placed at its UTC time.
 A three-satellite constellation with Jason-2, Sentinel-3A and SARAL ground-track geometry is simulated without noise; it passes once per day and samples SSH interpolated linearly in time between the two neighbouring frames, never extrapolated.
 Forty frames from 11 January 03\,UTC to 20 February 03\,UTC are scored.
 Every baseline may tune its hyper-parameters with access to the truth of the Gulf Stream box only, and the tuned values are applied unchanged to the other boxes: FF and SIREN on a $9\times6$ grid ($\sigma_x\in[2\times10^{-4},2\times10^{-2}]$\,cycles\,km$^{-1}$, log-spaced; $\sigma_t\in\{0.001,0.002,0.004,0.01,0.03,0.1\}$\,cycles\,day$^{-1}$), and OI on $L_x\in\{50,75,100,150,200,300\}$\,km $\times$ $L_t\in\{5,10,20\}$ days, each with one seed.
@@ -65,11 +71,10 @@ The same box selects $\kappa$ for each rule from 13 log-spaced values in $[0.05,
 As a reference that no deployed system has, FF is also tuned in every box on that box's own truth, with the same grid and seed, and the selected configuration is refitted with three seeds (\emph{region-specific grid-search reference}).
 It is an approximate empirical reference, not an upper bound: a rule can come out slightly below it.
 Networks are scored as the mean over three seeds of the mean over the 40 scored frames; $\pm$ values are seed standard deviations and describe optimisation noise, not uncertainty across regions.
-An earlier version of this study treated frame $k$ as day $k$; Appendix~\ref{app:protocol} compares the two clocks.
 
 \paragraph{Phase 3: benchmark and glider OSSE (RQ3, RQ4)}
 We use the 2020a SSH-mapping data challenge \citep{datachallenge2020a}: NATL60 SSH \citep{ajayi2020spatial} in the Gulf Stream region (33--43$^\circ$N, 65--55$^\circ$W) sampled by four nadir altimeters with noise, evaluated on daily maps from 22 October to 2 December 2012.
-The reference maps are daily means; we place each at noon of its day, where the archived protocol placed it at 00:00 (Appendix~\ref{app:protocol}), and keep the dates and the along-track observation cut-off unchanged.
+The reference maps are daily means; we place each at noon of its day and keep the dates and the along-track observation cut-off unchanged.
 OI uses 12\,381 along-track super-observations (three-point averages) and the networks all 36\,402 observations.
 Our scores are not official leaderboard entries; leaderboard values are quoted from the challenge repository (README at commit 743d16e) and compared only in magnitude.
 On the same data three gliders (0.3\,m\,s$^{-1}$, 15 days, one SSH sample every 4\,km with 1\,cm noise) are added; the strategies, the planner and the score are described in Sect.~\ref{sec:agent}.
