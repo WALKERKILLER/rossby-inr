@@ -1,6 +1,6 @@
 Third-party software notice
 
-The repository governance scripts seeded from EricSanchezok/repo-seed are licensed under the MIT License below. This notice applies to those upstream scripts and does not declare a license for the rossby-inr research code, data, figures, or papers.
+The repository governance scripts seeded from EricSanchezok/repo-seed are licensed under the MIT License below. This notice applies to those upstream scripts only; the licences of the rossby-inr code, reports, figures and result files are given in LICENSE, LICENSE-CC-BY-4.0.txt and README.md.
 
 MIT License
 

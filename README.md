@@ -141,3 +141,25 @@ Every number quoted in the report is generated from `results/` by `scripts/make_
 the generated figures and tables are committed so that CI can compile the report without GPUs.
 
 Data are downloaded into `data/raw` (git-ignored); see `docs/data.md` for sources and licences.
+
+## Citation
+
+Liu, S., Wang, Q., Wang, W., Wu, G., Yang, P., Yao, Y. and Zhang, C. (2026): Choosing
+Fourier-feature bandwidths for sparse SSH mapping: from QG snapshots to simulated altimetry,
+course research report, code and data at https://github.com/WALKERKILLER/rossby-inr.
+
+## Licence
+
+- Code (`src/`, `scripts/`, `tests/`, the CI workflow and the build files) is released under the
+  MIT License (`LICENSE`).
+- The reports in `paper/` and `paper-zh/` (sources and PDFs), the figures in `figures/`, the result
+  files in `results/`, the documentation in `docs/` and the decision trace in `logs/` are released
+  under the Creative Commons Attribution 4.0 International licence (CC BY 4.0,
+  `LICENSE-CC-BY-4.0.txt`).
+- Third-party files keep their own terms: the Copernicus class, bibliography style and
+  configuration in `paper/` (Copernicus Publications), the LaTeX support files in
+  `paper/localtex/` (LPPL), the CCL 2025 template files in `paper-zh/`, the icons in
+  `figures/drawio/icons/` (see `ATTRIBUTION.md` there) and the governance scripts from repo-seed
+  (MIT, see `NOTICE`).
+- External datasets are not redistributed; their sources, citations and terms are listed in
+  `docs/data.md`, and figures derived from them should also credit those sources.
