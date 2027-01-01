@@ -1,0 +1,21 @@
+{
+  "action": "reject",
+  "artifact_version": 1,
+  "at": "2026-12-31T05:06:46+00:00",
+  "base": "fc3e05dcc7c4c2e5326a0ad85151c99f8690ca64",
+  "failures": 1,
+  "id": 33,
+  "issues": [
+    "P0-06",
+    "P1-08"
+  ],
+  "note_sha256": "7307dea25a173e85cb147da29a0381a976a30ca1392aeef32d520ac8296b984a",
+  "previous_event": 30,
+  "role": "C",
+  "rule_sha256": "2afd499f6455f55361a5fd3184b059fabd6e71698d84c6d4ea538ce5f194f916",
+  "sha256": "9543166cc7ee0194048595b540acd67357e61f4bc98334acd78bf6d755b5369d",
+  "spec_sha256": "6d6a91aa3a29ce1ba3a8f77d75d7a5e61a3c76568c0b6d023630b7de0cbb5e0a",
+  "status": "returned",
+  "task": "C2",
+  "version": 1
+}

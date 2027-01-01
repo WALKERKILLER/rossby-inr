@@ -8,7 +8,7 @@
 
 \begin{document}
 
-\title{Deformation radius and observation sampling jointly set the bandwidth of implicit neural representations for sea surface height mapping}
+\title{Choosing Fourier-feature bandwidths for sparse SSH mapping: from QG snapshots to simulated altimetry}
 
 \Author[]{Sile}{Liu}
 \Author[]{Qisen}{Wang}
@@ -20,7 +20,7 @@
 % No affiliations: print the full author list (the class otherwise shows only the last author).
 \makeatletter\renewcommand\@author{\AB@authors\AB@las\AB@au@str}\makeatother
 
-\runningtitle{Bandwidth of implicit neural representations for SSH mapping}
+\runningtitle{Fourier-feature bandwidths for sparse SSH mapping}
 \runningauthor{S.~Liu et al.}
 
 \firstpage{1}
@@ -28,15 +28,15 @@
 
 \begin{abstract}
 The bandwidth $\sigma$ of a Fourier-feature implicit neural representation (INR) determines which scales a sea surface height (SSH) map can contain, and it is usually tuned region by region.
-A natural physical prior is that $\sigma$ scales with the inverse of the first-baroclinic deformation radius $R_d$.
-We test this prior in controlled experiments and find that the observation sampling matters at least as much.
-In a two-layer quasi-geostrophic model ($R_d=10$--40\,km, \nNcasesL{} sampling cases) the optimum follows $\sigma^\star=C/\sqrt{R_d\Delta_{obs}}$, where $\Delta_{obs}$ is the observation spacing; the constant varies by \nCvC\% across $R_d$, and the law predicts the optima of a held-out flow family with a median regret of \nRegSGeo\%, against \nRegSMin\% for a physics-first envelope and \nRegSRdOnly\% for $R_d$ alone.
-In space--time mapping of a realistic reanalysis with nadir altimetry, the revisit interval becomes the binding scale.
-With one constant calibrated in one region, the rule matches the same network tuned on each region's own truth in two other regions (NRMSE within about 1\%), whereas a bandwidth transferred from the calibration region is up to \nExLowFF\% worse and \nExLxHighFF\% coarser in effective resolution.
-The constant must, however, be calibrated once for each observing system.
-Controlled fits attribute the effect to frequencies that the sampling cannot constrain, which the network fills with track-aligned structure and with oscillations between overpasses.
-On the 2020a SSH-mapping data challenge the calibrated rule approaches the operational DUACS product in RMSE score ($\mu=\nNatMuPga$ against 0.92) but not in resolution.
-A coding agent driven by a large language model that designed glider sampling under a deterministic verifier over-fitted its development episodes and did not beat random paths on held-out ones.
+We test two rules that compute it from quantities known before any truth is seen: a min envelope, $\sigma_x=\kappa\min(\alpha/R_d,\beta/\Delta_{obs})$, written in the project plan, and a geometric-mean law, $\sigma_x=\kappa C/\sqrt{R_d\Delta_{obs}}$, where $R_d$ is the deformation radius and $\Delta_{obs}$ the observation spacing; $\kappa=1$ keeps constants fitted on quasi-geostrophic (QG) turbulence, and a calibrated $\kappa$ is selected in one region.
+In single QG snapshots the optimum depends on both lengths.
+On the family used to choose the form, the geometric-mean law has a median regret of \nRegSGeo\% against \nRegSMin\% for the envelope, but direct fits with shared seeds show no uniform winner (\nQgPairGeoWins{} of \nQgPairN{} comparisons).
+In space--time mapping of a HYCOM reanalysis from a simulated nadir constellation, both rules fail without calibration, with bandwidths roughly four to eight times too large.
+With $\kappa$ calibrated in one box, both come within \unsigned{\nExHighPgk}\% of a region-specific grid-search reference in the two other boxes, but a bandwidth tuned in the calibration box and transferred unchanged does as well.
+The error hardly depends on the bandwidth below an upper bound, $R_d$ and the revisit interval change it by a few per cent, and SIREN beats every Fourier-feature variant.
+On the 2020a SSH-mapping data challenge, in our local implementation, the calibrated geometric-mean law gives $\mu(\mathrm{RMSE})=\nNatMuPga$, close to the tuned Fourier-feature network (\nNatMuFF), and no map reaches the resolution of DUACS.
+In a glider OSSE, gradient-guided paths, including those designed by a coding agent with written physical priors, beat random paths by \unsigned{\nGlRelMinHaTwoTest}--\unsigned{\nGlRelMaxAgTwoTest}\% of the blind-zone error, an order of magnitude below the 15\% target and no better than a gradient heuristic.
+Four protocol errors found in an internal review are corrected throughout.
 \end{abstract}
 
 % Page 1: ragged bottom, so the leftover below the abstract is not spread around the heading.

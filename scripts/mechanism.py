@@ -34,9 +34,17 @@ SIG_COLORS = ["#9ECAE1", "#2171B5", "#08306B"]  # sequential: bandwidth is a mag
 CAP, DISP = P.METHOD_COLORS["PG-FF-$\\kappa$"], P.TOL_BRIGHT[3]
 
 
+def _rows():
+    return [json.loads(x) for x in (RES / "phase2_utc.jsonl").read_text().splitlines()]
+
+
+def _tuned(method):
+    rows = [r for r in _rows() if r.get("stage") == "tune" and r["method"] == method]
+    return min(rows, key=lambda r: r["nrmse"])
+
+
 def _transfer_record(region):
-    for line in (RES / "phase2.jsonl").read_text().splitlines():
-        r = json.loads(line)
+    for r in _rows():
         if (
             r.get("stage") == "transfer"
             and r["region"] == region
@@ -65,39 +73,54 @@ def compute():
     pred = fit_ensemble(specs, xy[mask.ravel()], f.ravel()[mask.ravel()], xy, FitConfig(iters=1000))
     out |= {"qg_truth": f, "qg_mask": mask, "qg_pred": pred.reshape(3, WIN, WIN), "qg_sig": sig}
     out |= {"qg_dx": dx, "qg_dobs": dobs, "qg_rd": RD}
-    # ---- temporal: revisit-capped vs dispersion-only sigma_t at 54N
+    # ---- temporal: four sigma_t choices at 54N on the UTC clock (3 seeds each, as Phase 2)
     reg = "HIGH_54N"
-    ssh, xc, m = load(reg)
-    x, y, masks = observe(ssh, m)
+    ssh, frame_t, m = load(reg)
+    x, y, masks, slot_t, frame_t = observe(ssh, frame_t, m, "utc")
+    dxh, n = m["dx_km"], ssh.shape[1]
     ph = _transfer_record(reg)["physics_kappa"]
-    grid = eval_grid(len(xc), m["dx_km"], ssh.shape[0])
-    preds = {}
-    for tag, st in (("cap", ph["sigma_t"]), ("disp", ph["sigma_t_dispersion_only"])):
-        p = run_inr("ff", ph["sigma_x"], st, x, y, grid, [0, 1, 2], 3000).mean(0)
-        preds[tag] = p.reshape(ssh.shape)
+    ff = _tuned("ff")
+    mid = _transfer_record("MID_37N")["physics_kappa"]
+    grid = eval_grid(n, dxh, frame_t)
+    arms = {
+        "cap": (ph["sigma_x"], ph["sigma_t"]),
+        "midst": (ph["sigma_x"], mid["sigma_t"]),
+        "disp": (ph["sigma_x"], ph["sigma_t_dispersion_only"]),
+        "ff": (ff["sigma_x"], ff["sigma_t"]),
+    }
+    preds = {
+        tag: run_inr("ff", sx, st, x, y, grid, [0, 1, 2], 3000).mean(0).reshape(ssh.shape)
+        for tag, (sx, st) in arms.items()
+    }
     tr = ssh[EVAL]
-    # temporal distance from each (day, node) to the nearest observation within Delta_obs / 2
+    ft = frame_t[EVAL]
+    # time from each scored (frame, node) to the nearest overpass within Delta_obs / 2
     r = ph["delta_obs_km"] / 2
-    seen = np.array([distance_to_obs(mk, m["dx_km"]) <= r for mk in masks])  # (nt, n, n)
-    days = np.arange(len(masks))
-    tgap = np.full(ssh.shape, np.inf)
-    for t in days:
-        tgap = np.minimum(tgap, np.where(seen[t][None], np.abs(days - t)[:, None, None], np.inf))
-    tg = tgap[EVAL]
-    bins = np.arange(0, 9)
+    seen = np.array([distance_to_obs(mk, dxh) <= r for mk in masks])  # (slots, n, n)
+    tg = np.full(tr.shape, np.inf)
+    for q, sq in zip(slot_t, seen, strict=True):
+        tg = np.minimum(tg, np.where(sq[None], np.abs(ft - q)[:, None, None], np.inf))
+    never = ~seen.any(0)
+    # bins: [b, b+1) days for b = 0..7, then >= 8 days, then nodes never observed
+    lag = np.where(never[None], 9, np.minimum(np.floor(tg), 8)).astype(int)
+    bins = np.arange(10)
     for tag in preds:
         e = preds[tag][EVAL] - tr
         out[f"t_rmse_{tag}"] = np.array(
-            [np.sqrt(np.mean(e[tg == b] ** 2)) if np.any(tg == b) else np.nan for b in bins]
+            [np.sqrt(np.mean(e[lag == b] ** 2)) if np.any(lag == b) else np.nan for b in bins]
         )
+        out[f"t_rmse_pooled_{tag}"] = float(np.sqrt(np.mean(e[(lag >= 1) & (lag < 8)] ** 2)))
         out[f"t_nrmse_{tag}"] = float(np.sqrt(np.mean(e**2)) / tr.std())
     out["t_bins"] = bins
-    out["t_frac"] = np.array([np.mean(tg == b) for b in bins])
+    out["t_frac"] = np.array([np.mean(lag == b) for b in bins])
+    out["t_arms_sigma"] = np.array([arms[k] for k in ("cap", "midst", "disp", "ff")])
     # Hovmoeller diagrams along the central row of the box (no node selection)
-    j = len(xc) // 2
-    out |= {"hov_truth": ssh[EVAL, j], "hov_cap": preds["cap"][EVAL, j]}
-    out |= {"hov_disp": preds["disp"][EVAL, j], "hov_seen": np.asarray(masks)[EVAL, j]}
-    out |= {"hov_x": xc, "hov_t0": EVAL.start}
+    j = n // 2
+    xc = (np.arange(n) + 0.5) * dxh
+    row = (np.abs(x[:, 1] - xc[j]) < 1e-6) & (x[:, 2] >= ft[0]) & (x[:, 2] <= ft[-1])
+    out |= {"hov_truth": tr[:, j], "hov_cap": preds["cap"][EVAL, j]}
+    out |= {"hov_disp": preds["disp"][EVAL, j], "hov_t": ft, "hov_x": xc - n * dxh / 2}
+    out |= {"hov_obs": np.c_[x[row, 0] - n * dxh / 2, x[row, 2]], "hov_t0_utc": m["t0_utc"]}
     out |= {"t_st": [ph["sigma_t"], ph["sigma_t_dispersion_only"]], "t_dt_obs": ph["dt_obs_day"]}
     np.savez_compressed(CACHE, **out)
     print({k: np.round(v, 3) for k, v in out.items() if k.startswith("t_")})
@@ -150,7 +173,7 @@ def fig_mechanism():
             0.04,
             f"NRMSE {nr:.2f}",
             transform=ax.transAxes,
-            fontsize=6.5,
+            fontsize=7,
             color=P.INK,
             bbox=dict(fc="white", ec="none", alpha=0.8, pad=1.2),
         )
@@ -169,7 +192,7 @@ def fig_mechanism():
     for x0, lab in ((2 * np.pi * rd, "$2\\pi R_d$"), (dobs, "$\\Delta_{obs}$")):
         ax.axvline(x0, color=P.MUTED, lw=0.7, ls=":")
         ax.text(
-            x0 * 1.06, pt[ok].min() * 2, lab, fontsize=6.5, color=P.MUTED, rotation=90, va="bottom"
+            x0 * 1.06, pt[ok].min() * 2, lab, fontsize=7, color=P.MUTED, rotation=90, va="bottom"
         )
     ax.invert_xaxis()
     ax.set(
@@ -178,38 +201,35 @@ def fig_mechanism():
         title=P.tr("(e) spectra; ", "(e) 功率谱；") + "$\\blacktriangledown$ $1/\\sigma$",
     )
     ax.set_ylim(top=pt[ok].max() * 6)
-    ax.legend(frameon=False, fontsize=6, loc="lower left", handlelength=1.2)
+    ax.legend(frameon=False, fontsize=7, loc="lower left", handlelength=1.2)
     # ---- temporal mechanism: Hovmoeller diagrams along the central row of the 54N box
-    x, t0 = c["hov_x"], int(c["hov_t0"])
-    tr = c["hov_truth"]
-    days = t0 + np.arange(tr.shape[0])
-    ext = [x[0], x[-1], days[0], days[-1]]
+    x, days, tr = c["hov_x"], c["hov_t"], c["hov_truth"]
     vh = np.percentile(np.abs(tr - tr.mean()), 99)
     hov = [
         (tr, P.tr("(f) truth", "(f) 真值")),
         (c["hov_disp"], P.tr("(g) dispersion-only $\\sigma_t$", "(g) 仅频散 $\\sigma_t$")),
         (c["hov_cap"], P.tr("(h) revisit-capped $\\sigma_t$", "(h) 重访上限 $\\sigma_t$")),
     ]
-    tt, xx = np.nonzero(c["hov_seen"])
+    obs = c["hov_obs"]
     for k, (a, title) in enumerate(hov):
         ax = fig.add_subplot(bot[0, k])
-        ax.imshow(
+        ax.pcolormesh(
+            x,
+            days,
             a - tr.mean(),
-            origin="lower",
-            aspect="auto",
-            extent=ext,
             cmap=P.DIVERGING,
             vmin=-vh,
             vmax=vh,
-            interpolation="bilinear",
+            shading="nearest",
+            rasterized=True,
         )
-        ax.scatter(x[xx], days[tt], s=1.2, color=P.INK, lw=0, rasterized=True)
+        ax.scatter(obs[:, 0], obs[:, 1], s=1.2, color=P.INK, lw=0, rasterized=True)
         ax.set_title(title, fontsize=7.5)
         ax.set_xticks([-400, 0, 400])
         ax.set_xlim(x[0], x[-1])
         ax.set_xlabel("$x$ (km)")
         if k == 0:
-            ax.set_ylabel(P.tr("day (2015)", "2015 年积日"))
+            ax.set_ylabel(P.tr("days since 1 Jan 2015, 12 UTC", "自 2015-01-01 12 UTC 起的天数"))
         else:
             ax.set_yticklabels([])
         for sp, col in ((1, DISP), (2, CAP)):
@@ -219,25 +239,50 @@ def fig_mechanism():
                     s_.set_linewidth(1.4)
     ax = fig.add_subplot(bot[0, 5])
     b = c["t_bins"]
-    for tag, col, lab in (
-        ("disp", DISP, P.tr("dispersion only", "仅频散")),
-        ("cap", CAP, P.tr("revisit-capped", "重访上限")),
-    ):
+    arms = (
+        ("cap", CAP, "o-", P.tr("revisit-capped", "重访上限")),
+        (
+            "midst",
+            P.TOL_BRIGHT[2],
+            "s--",
+            P.tr("$\\sigma_t$ of 37°N rule", "37°N 规则的 $\\sigma_t$"),
+        ),
+        ("disp", DISP, "^-", P.tr("dispersion only", "仅频散")),
+        ("ff", P.MUTED, "d:", P.tr("FF tuned at 37°N", "37°N 调参 FF")),
+    )
+    for tag, col, sty, lab in arms:
         ax.plot(
             b,
             100 * c[f"t_rmse_{tag}"],
-            "o-",
+            sty,
             color=col,
-            lw=1.4,
-            ms=3.5,
-            label=f"{lab}: NRMSE {float(c[f't_nrmse_{tag}']):.2f}",
+            lw=1.2,
+            ms=3,
+            label=f"{lab}: NRMSE {float(c[f't_nrmse_{tag}']):.3f}",
+        )
+    frac = 100 * c["t_frac"]
+    ax.set_xticks(b, [*map(str, b[:8]), "$\\geq$8", P.tr("none", "无")])
+    for bb, fr in zip(b, frac, strict=True):
+        ax.text(
+            bb,
+            0.02,
+            f"{fr:.0f}",
+            transform=ax.get_xaxis_transform(),
+            ha="center",
+            fontsize=7,
+            color=P.MUTED,
         )
     ax.set(
-        xlabel=P.tr("days to nearest overpass", "距最近过境的天数"),
+        xlabel=P.tr(
+            "days to nearest overpass (grey: \\% of scored nodes)",
+            "距最近过境的天数（灰字：节点占比 \\%）",
+        ),
         ylabel="RMSE (cm)",
         title=P.tr("(i) error vs time to the nearest overpass", "(i) 误差随距最近过境时间的变化"),
     )
-    ax.legend(frameon=False, fontsize=6, loc="lower right")
+    lo, hi = ax.get_ylim()
+    ax.set_ylim(lo - 0.1 * (hi - lo), hi + 0.75 * (hi - lo))  # room for the legend above the data
+    ax.legend(frameon=False, fontsize=7, loc="upper left", handlelength=1.6)
     P.save(fig, "fig_mechanism")
 
 
@@ -248,17 +293,20 @@ def fig_policy(D_dev=123, D_test=21):
 
     rd = load_chelton("data/raw/rd/chelton_rd.txt").box_median(LAT0, LON0, 500.0)
     P.setup()
-    rows = [json.loads(x) for x in (RES / "phase3_glider.jsonl").read_text().splitlines()]
+    # development rounds: archived protocol (as developed); test panels: corrected protocol
+    arch = [json.loads(x) for x in (RES / "phase3_glider.jsonl").read_text().splitlines()]
+    corr = [json.loads(x) for x in (RES / "phase3_glider_corrected.jsonl").read_text().splitlines()]
+    gl = RES / "runs_glider" / "feasible-v1-noon"
 
-    def gain(pol, split="dev"):
+    def gain(pol, split="dev", rows=arch):
         g = [r["blind_rmse_gain_pct"] for r in rows if r["policy"] == pol and r["split"] == split]
         return np.mean(g) if g else np.nan
 
-    def feats(D):
-        return np.load(sorted((RES / "runs_glider").glob(f"features_D{D}_*_4.npz"))[-1])
+    def feats(D, d=RES / "runs_glider", pat="*_4.npz"):
+        return np.load(sorted(d.glob(f"features_D{D}_{pat}"))[-1])
 
-    def paths(D, pol):
-        p = RES / "runs_glider" / f"paths_D{D}_{pol}_0.npy"
+    def paths(D, pol, d=RES / "runs_glider"):
+        p = d / f"paths_D{D}_{pol}_0.npy"
         return [np.asarray(q, float) for q in np.load(p, allow_pickle=True)] if p.exists() else []
 
     def draw_paths(ax, ps, col):
@@ -272,7 +320,7 @@ def fig_policy(D_dev=123, D_test=21):
     gs = fig.add_gridspec(
         2, 6, wspace=0.3, hspace=0.42, left=0.02, right=0.98, top=0.92, bottom=0.05
     )
-    f = feats(D_test)
+    f = feats(D_test, gl, "*.npz")
     blind = f["gap"] > 2 * np.median(f["gap"])
     e = f["eta"] - f["eta"].mean()
     v = np.percentile(np.abs(e), 99)
@@ -300,7 +348,7 @@ def fig_policy(D_dev=123, D_test=21):
         axs.append(ax)
     ax = fig.add_subplot(gs[0, 4])
     ax.imshow(R, cmap="magma", alpha=0.55, origin="lower", interpolation="bilinear")
-    draw_paths(ax, paths(D_test, "human_agent_v2"), P.METHOD_COLORS["Human+Agent"])
+    draw_paths(ax, paths(D_test, "human_agent_v2", gl), P.METHOD_COLORS["Human+Agent"])
     ax.set(xticks=[], yticks=[], xlim=(0, 199), ylim=(0, 199))
     ax.set_title(P.tr("(e) planned paths", "(e) 规划路径"), fontsize=7)
     axs.append(ax)
@@ -334,13 +382,14 @@ def fig_policy(D_dev=123, D_test=21):
         0.515,
         "$R=\\mathrm{pos}(|\\nabla\\hat\\eta|)\\,\\big(1+\\mathrm{pos}(W^+)\\big)$"
         + P.tr(
-            " (human+agent v2); greedy look-ahead planner, gliders $\\geq 2R_d$ apart, "
-            "0.3 m s$^{-1}$, 15 days; gain = blind-zone RMSE reduction of the OI analysis",
-            "（人类 + 智能体 v2）；贪心前瞻规划，glider 间距 $\\geq 2R_d$，"
-            "0.3 m s$^{-1}$，15 天；增益 = OI 分析在盲区的 RMSE 降幅",
+            " (human+agent v2); greedy look-ahead planner, soft reward suppression on scale $2R_d$"
+            " (no hard spacing), turns $\\leq 45^\\circ$, 0.3 m s$^{-1}$, 15 days;"
+            " gain = blind-zone RMSE reduction of the OI analysis",
+            "（人机 v2）；贪心前瞻规划，奖励按尺度 $2R_d$ 软抑制（非硬间距），"
+            "转角 $\\leq 45^\\circ$，0.3 m s$^{-1}$，15 天；增益 = OI 分析在盲区的 RMSE 降幅",
         ),
         ha="center",
-        fontsize=6.8,
+        fontsize=7,
         color=P.MUTED,
     )
     # ---- evolution across rounds on a development episode
@@ -365,16 +414,18 @@ def fig_policy(D_dev=123, D_test=21):
     ax = fig.add_subplot(gs[1, 5])
     ax.set_axis_off()
     txt = (
-        P.tr("dev.\\ blind-zone gain\n", "开发集盲区增益\n")
+        P.tr("dev.\\ gain (archived)\n", "开发集增益（存档协议）\n")
         + P.tr("Random", "随机")
         + f" {gain('Random'):+.1f}\\%\n"
         + P.tr("Max-grad.", "最大梯度")
         + f" {gain('Max-gradient'):+.1f}\\%\n\n"
-        + P.tr("held-out test\n", "held-out 测试集\n")
+        + P.tr("test (corrected)\n", "测试时段（修正协议）\n")
+        + P.tr("Random", "随机")
+        + f" {gain('Random', 'test', corr):+.1f}\\%\n"
         + P.tr("H+A", "人机")
-        + f" v2 {gain('human_agent:v2', 'test'):+.1f}\\%\n"
+        + f" v2 {gain('human_agent:v2', 'test', corr):+.1f}\\%\n"
         + P.tr("Agent", "智能体")
-        + f" v2 {gain('agent_only:v2', 'test'):+.1f}\\%"
+        + f" v2 {gain('agent_only:v2', 'test', corr):+.1f}\\%"
     )
     ax.text(
         0.02,
@@ -382,7 +433,7 @@ def fig_policy(D_dev=123, D_test=21):
         txt,
         transform=ax.transAxes,
         va="center",
-        fontsize=6.8,
+        fontsize=7,
         color=P.INK,
         linespacing=1.35,
     )

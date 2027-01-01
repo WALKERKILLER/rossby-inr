@@ -1,4 +1,36 @@
 \appendix
+\section{Method overview}
+\label{app:overview}
+\begin{figure*}[t]
+  \centering
+  \includegraphics[width=\textwidth]{../figures/drawio/method.pdf}
+  \caption{Overview of the workflow; every thumbnail is drawn from the data of this study. (a) Phase~1: optimal bandwidths $\sigma^\ast$ are located by sweeps over QG snapshots with different $R_d$ and sampling; the min envelope and the geometric-mean law are fitted on family L and family S selects the form. (b) Inputs available before any truth is seen: the deformation radius from an atlas (red boxes: HYCOM test regions), the observation spacing and revisit interval of the altimeter tracks, and the eddy velocity from along-track SSH slopes. (c) They set the spatial and temporal widths of the Gaussian frequency density $p(\mathbf B)$ of a Fourier-feature INR (Eqs.~\ref{eq:rule}--\ref{eq:geo}); derivatives of scored maps are finite differences. (d) A deterministic verifier scores every map; its JSON output drives a loop in which written physical priors and a coding agent (here Claude Code) design glider paths under a fixed budget, after which the new samples are added and the analysis is re-scored. All text of this figure is converted to outlines.}
+  \label{fig:method}
+\end{figure*}
+
+\section{Candidate laws on the QG laboratory}
+\label{app:laws}
+\begin{table}[t]
+  \caption{Candidate bandwidth laws fitted on the \nNcasesL{} family-L optima: log-error of the fit (rms of $\ln\hat\sigma-\ln\sigma^\star$) and regret (median and 90th percentile, \%) on family L and on family S (40 curves). Regret uses the NRMSE interpolated in $\log\sigma$ at the predicted bandwidth relative to the grid minimum of each curve.}
+  \label{tab:laws}
+  \centering\scriptsize
+  \setlength{\tabcolsep}{3pt}
+  \begin{tabular}{lccccc}
+    \tophline
+    Law & log-error & L median & L P90 & S median & S P90 \\
+    \middlehline
+    $\alpha/R_d$ & \nRmsRdOnly & \nRegRdOnly & \nRegPRdOnly & \nRegSRdOnly & \nRegSPRdOnly \\
+    $\beta/\Delta_{obs}$ & \nRmsDobsOnly & \nRegDobsOnly & \nRegPDobsOnly & \nRegSDobsOnly & \nRegSPDobsOnly \\
+    $\min(\alpha/R_d,\beta/\Delta_{obs})$ (min) & \nRmsMin & \nRegMin & \nRegPMin & \nRegSMin & \nRegSPMin \\
+    $C/\sqrt{R_d\Delta_{obs}}$ (geo) & \nRmsGeo & \nRegGeo & \nRegPGeo & \nRegSGeo & \nRegSPGeo \\
+    $C'/\sqrt{L_E\Delta_{obs}}$ & \nRmsGeoLE & \nRegGeoLE & \nRegPGeoLE & \nRegSGeoLE & \nRegSPGeoLE \\
+    $cR_d^{a}\Delta_{obs}^{b}$ (free) & \nRmsFree & \nRegFree & \nRegPFree & \nRegSFree & \nRegSPFree \\
+    \bottomhline
+  \end{tabular}
+\end{table}
+Table~\ref{tab:laws} lists all candidate laws.
+The $L_E$ version of the geometric-mean law needs the eddy scale of the true field and is a diagnostic, not a deployable rule.
+
 \section{Two-layer QG solver and its verification}
 \label{app:qg}
 The model integrates
@@ -16,7 +48,8 @@ SSH is diagnosed as $\eta=f_0\psi_1/g$.
 Random-point masks draw a fixed fraction of grid cells without replacement.
 Track masks consist of two families of parallel lines inclined at $\pm60^\circ$ with a random offset; the cell is observed if its centre lies within half a grid cell of a line.
 The HYCOM constellation uses, for each satellite, the cross-track spacing $S_{eq}\cos\phi_0$ of the full repeat grid (Jason-2: 315\,km, 10 days; Sentinel-3A: 104\,km, 27 days; SARAL: 80\,km, 35 days), a heading $\arcsin(|\cos i|/\cos\phi_0)$ from north for ascending and descending passes, and visits track $j$ on days congruent to $j s+\varphi$ modulo the repeat period, with sub-cycle shifts $s=3,7,11$.
-Gliders follow the shared planner of Sect.~\ref{sec:agent}: 8\,km steps, turns limited to $\pm45^\circ$, a 60\,km look-ahead ray, suppression of already-visited reward over a radius set by the policy, and a 20\,km margin from the domain edge.
+Gliders follow the shared planner of Sect.~\ref{sec:agent}: 8\,km steps, turns of at most $45^\circ$ per step chosen from one feasible heading set with a four-step look-ahead, a 60\,km reward ray, Gaussian suppression of visited reward on a policy-specific scale, and a 20\,km margin from the domain edge.
+The HYCOM constellation passes once per day, at integer UTC days from the first frame, and samples SSH interpolated linearly in time between the two neighbouring frames.
 
 \section{Implementation details}
 \label{app:impl}
@@ -24,3 +57,100 @@ All networks are trained in float32 with TF32 matrix products on a single RTX\,4
 The Fourier phases $2\pi\mathbf B\mathbf v$ reach $O(10^2)$\,rad and are always computed in float32, because half precision would quantise them to about 0.25\,rad.
 SIREN uses $\omega_0=30$, the initialisation of \citet{sitzmann2020siren}, Adam with learning rate $10^{-4}$, and an input scaling that makes the standard deviation of the first-layer frequencies equal to $\sigma$, so that its bandwidth is directly comparable with Fourier features.
 OI uses a separable Gaussian covariance with relative noise variance $10^{-2}$ (Phase 2) or $5\times10^{-2}$ (noisy NATL60 data).
+
+\section{Protocol corrections}
+\label{app:protocol}
+An internal review of the first version of this study found four errors in the experimental protocol.
+All results in the main text use the corrected protocols; the archived results remain in the repository, and the numbers below compare the two.
+
+\paragraph{HYCOM clock}
+The archived pipeline placed frame $k$ at day $k$, although the 58 archived frames are 24, 27 or 30\,h apart.
+The simulated constellation therefore sampled the wrong instants, the time coordinate of the networks was compressed, and $\Delta t_{obs}$ was measured on the index clock.
+The corrected pipeline places every frame at its UTC time and samples SSH interpolated between frames (Sect.~\ref{sec:phase2}); the baselines, $\kappa$ and the region-specific references were all tuned again.
+The selected factor changed from \nIdxKappaMin{} to \nKappaMin{} for min and from \nIdxKappaGeo{} to \nKappaGeo{} for geo.
+Table~\ref{tab:clock} compares every method under the two clocks; the clock changes the inputs as well as the timing, so differences between the columns cannot be attributed to the timing alone.
+\begin{table}[h]
+  \caption{NRMSE of every HYCOM method under the archived index clock and the corrected UTC clock (networks: mean of three seeds).}
+  \label{tab:clock}
+  \centering\scriptsize
+  \setlength{\tabcolsep}{3pt}
+  \begin{tabular}{lcccccc}
+    \tophline
+    & \multicolumn{2}{c}{16$^\circ$N} & \multicolumn{2}{c}{37$^\circ$N} & \multicolumn{2}{c}{54$^\circ$N} \\
+    Method & index & UTC & index & UTC & index & UTC \\
+    \middlehline
+    \input{tables/clock.tex}
+  \end{tabular}
+\end{table}
+
+\paragraph{NATL60 time labels}
+The reference maps of the data challenge are daily means, which the archived evaluation placed at 00:00 of each day; the corrected evaluation places them at noon.
+With the earlier labels, $\mu$(RMSE) was \nZeroNatMuFF{} for FF, \nZeroNatMuPgk{} for PG-FF-$\kappa$ and \nZeroNatMuPga{} for PG-FF-geo-$\kappa$ (all with the index-clock tuning), against the values in Table~\ref{tab:natl60}.
+
+\paragraph{Glider kinematics}
+In the archived runs the random strategy drew its headings from an untruncated Gaussian and reversed at the domain margin, so 290 of its 4230 test turns exceeded the $45^\circ$ limit that bound the other strategies (69 of them reversals) and 87 of its 90 test paths broke the limit at least once; the other strategies searched different heading sets.
+The corrected planner gives all strategies one feasible heading set (Sect.~\ref{sec:agent}).
+In the archived runs the final human+agent strategy scored \nArchGlRelHaTwoTestDCB, \nArchGlRelHaTwoTestDFC{} and \nArchGlRelHaTwoTestDDDF\% relative to random on the three test episodes, against the corrected values in Fig.~\ref{fig:glider}.
+
+\paragraph{Anisotropic finite differences}
+The verifier used the $x$ spacing for both axes when it computed the Laplacian and the Okubo--Weiss parameter.
+The HYCOM grids are isotropic and unaffected, but on the NATL60 grid ($\Delta x=4.38$, $\Delta y=5.56$\,km) this distorted $\rho_\zeta$ and the Okubo--Weiss feature of the glider planner; both now use the spacing of each axis, and a unit test checks them on analytic fields.
+
+\section{Supplementary figures for the HYCOM and glider experiments}
+\label{app:figs}
+\begin{figure*}[p]
+  \centering
+  \includegraphics[width=\textwidth]{../figures/generated/fig2_transfer.pdf}
+  \caption{HYCOM on the UTC clock, one day of the scored window in each box.
+  Columns 1--3: SSH anomaly of the truth (with the tracks within $\pm5$ days), of FF tuned on the 37$^\circ$N box and of PG-FF-$\kappa$.
+  Columns 4--5: Laplacian of SSH ($\propto$ relative vorticity) of the truth and of PG-FF-$\kappa$, on the same colour scale.
+  Column 6: noise-to-signal ratio of the error spectrum for all methods; dashed: NSR\,=\,0.5, which defines $\lambda_x$; dotted: $2\pi R_d$.}
+  \label{fig:transfer}
+\end{figure*}
+\begin{figure}[t]
+  \centering
+  \includegraphics[width=\columnwidth]{../figures/generated/fig3_ablation.pdf}
+  \caption{Ablations and counterfactuals of PG-FF-$\kappa$ on the UTC clock: relative change of NRMSE and of $\lambda_x$ (positive is worse) when one element of the rule is removed or replaced, per HYCOM box.
+  ``Frozen at 37$^\circ$N'' replaces a physical input by its 37$^\circ$N value (no entry for the 37$^\circ$N box itself); the last row is the worse of the two $R_d$ swaps into each box (all six are given in Sect.~\ref{sec:res-ablation}).
+  With the Laplacian penalty $\lambda_x$ reaches the box size, so its values are lower bounds.
+  Colours saturate at $\pm30\%$.}
+  \label{fig:ablation}
+\end{figure}
+\begin{figure*}[t]
+  \centering
+  \includegraphics[width=\textwidth]{../figures/generated/fig_kappa.pdf}
+  \caption{Sensitivity of the calibrated rules to $\kappa$ on the UTC clock: NRMSE (mean $\pm$ standard deviation over three seeds) against $\kappa$ in each box for min (squares) and geo (diamonds).
+  Filled markers: the $\kappa$ selected on the 37$^\circ$N box by the single-seed calibration; dashed: FF region-specific reference; dotted: FF tuned at 37$^\circ$N (the two coincide at 16 and 37$^\circ$N).}
+  \label{fig:kappa}
+\end{figure*}
+\begin{figure*}[t]
+  \centering
+  \includegraphics[width=\textwidth]{../figures/generated/fig_policy.pdf}
+  \caption{Anatomy of a sampling policy, on the first test episode.
+  (a) Ensemble-mean PG-FF-$\kappa$ map at deployment; (b) its gradient magnitude and (c) the strain-dominated part $W^+=\max(W,0)$ of the Okubo--Weiss parameter, both rescaled to $[0,1]$; (d) their combination by the final human+agent reward; (e) the three 15-day glider paths planned on it (dots: start); (f) the blind zone used for scoring (red), where the distance to the satellite tracks of the deployment period exceeds twice its median.
+  (g--k) Reward maps and paths of successive development rounds on the first development episode, titled with the mean development gain of each round under the archived kinematics (agent-only arm: no access to $W$ or $R_d$; its round v0 is omitted); the right column lists reference gains under the archived kinematics and test gains of the final rounds under the corrected ones (reductions relative to the satellite-only analysis).}
+  \label{fig:policy}
+\end{figure*}
+
+\section{Acceptance criteria of the plan}
+\label{app:criteria}
+Table~\ref{tab:criteria} compares the pass lines that the project plan fixed before any experiment with the outcomes on the corrected protocols.
+\begin{table*}[t]
+  \caption{Pass lines of the project plan and outcomes.}
+  \label{tab:criteria}
+  \centering\scriptsize
+  \begin{tabular}{p{0.42\textwidth}p{0.52\textwidth}}
+    \tophline
+    Pass line in the plan & Outcome \\
+    \middlehline
+    Phase 1: CV of $\alpha^\star=\sigma^\star R_d$ below 20\% across four $R_d$ & Met on the physics-limited branch (\nCvAlpha\%), not on all curves (\nCvAlphaAll\%) \\
+    Phases 2--3: $\lambda_x$ of the rule at least 10--15\% finer than a transferred fixed-bandwidth INR & Not met: at 54$^\circ$N $\lambda_x=\nLxHighPga$ (geo) and \nLxHighPgk\,km (min) against \nLxHighFF\,km for the transferred FF; on NATL60 \nNatLxPga$^\circ$ (geo) against \nNatLxFF$^\circ$ \\
+    Phases 2--3: small-scale artefact power at least 3\,dB below a high-bandwidth INR; vorticity correlation above all fixed-bandwidth baselines & Met against the uncalibrated rules (OS \nOsHighPgk{} against \nOsHighPg\,dB at 54$^\circ$N); the vorticity correlation is highest for SIREN in every box (\nVcLowSiren, \nVcMidSiren, \nVcHighSiren), not for the rules \\
+    Phase 4: at least one $R_d$ swap degrades the map in the predicted direction & Weakly met: only in the physics-limited 16$^\circ$N box (\nAbNrSwapMidLow\% and \nAbNrSwapHighLow\% in NRMSE) \\
+    Phase 4: remove modules with a gain below 3\% & Applied: power-law density and Laplacian penalty removed \\
+    Phase 3: human--agent glider strategy at least 15\% lower blind-zone RMSE than random, with an auditable JSON trace & Not met (\nGlRelHaTwoTest\%); trace kept in \texttt{logs/human\_agent\_trace.jsonl} \\
+    \bottomhline
+  \end{tabular}
+\end{table*}
+
+\clearpage % flush the appendix floats before the references

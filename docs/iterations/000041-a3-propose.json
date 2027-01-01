@@ -1,0 +1,21 @@
+{
+  "action": "propose",
+  "artifact_version": 1,
+  "at": "2026-12-31T05:16:43+00:00",
+  "base": "fc3e05dcc7c4c2e5326a0ad85151c99f8690ca64",
+  "failures": 0,
+  "id": 41,
+  "issues": [
+    "P1-01",
+    "P1-04"
+  ],
+  "note_sha256": "22be7b6b69318a15731b1bf66ade11403df2e0bcb2eb871e7adc41192a9a9f07",
+  "previous_event": 0,
+  "role": "A",
+  "rule_sha256": "c4fcd5866a5df061f27ba813855838524a99014929eede1aeefd870d6e11afa8",
+  "sha256": null,
+  "spec_sha256": "c9b0720548dc8d5ce6ed3bfb637cf5aaa9231f541247f79491ccf7a463d6af6b",
+  "status": "planning",
+  "task": "A3",
+  "version": null
+}

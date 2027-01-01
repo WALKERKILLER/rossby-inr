@@ -1,36 +1,44 @@
 \section{Discussion}
 \label{sec:discussion}
 
-\subsection{Why the geometric mean?}
+
+\subsection{Why might a geometric mean fit the snapshots?}
 A Fourier-feature network with Gaussian bandwidth $\sigma$ behaves, to first order, like kernel regression with a stationary kernel of length $\sim1/\sigma$ \citep{tancik2020fourier}.
-In kernel smoothing, the optimal kernel length shrinks with the data spacing as a power law whose exponent depends on the smoothness of the target, while the signal scale sets the prefactor \citep{wand1995kernel}; $\sqrt{R_d\Delta_{obs}}$ is the simplest length with both properties and no further constant.
-The physics-first envelope instead assumes that one of the two lengths is irrelevant in each regime, which the optima in Fig.~\ref{fig:scaling}c contradict.
-In the realistic transfer the two forms trade places between boxes (Sect.~\ref{sec:res-transfer}), so there the form matters less than the constant discussed next.
+In kernel smoothing, the optimal kernel length shrinks with the data spacing as a power law whose exponent depends on the smoothness of the target, while the signal scale sets the prefactor \citep{wand1995kernel}.
+$\sqrt{R_d\Delta_{obs}}$ is the simplest length with both properties, but this is a heuristic: dimensional consistency fixes only the sum of the two exponents, the fitted exponents (\nExpRd{} and \nExpDobs) are not equal, and family L changes radius, latitude and criticality together.
+The QG results support a weaker statement than a law: neither length alone predicts the optimum, the transition between them is gradual, and the geometric mean is a robust one-constant summary that avoids the largest misses of the envelope.
 
-\subsection{Dependence of the constant on the observing system}
-The constant fitted on snapshots is not optimal for nadir altimetry, where each point is revisited only every 9--11 days and the field moves by several eddy diameters in between; transfer with no calibration at all therefore fails.
-Once one factor is calibrated for this constellation, however, the same factor serves boxes whose deformation radii differ by a factor of six and comes close to tuning each box on its own truth (Sect.~\ref{sec:res-transfer}).
-What changed between the laboratory and the reanalysis is the sampling regime (snapshots versus a 10-day revisit), not the region, so the calibration is needed once per observing system rather than once per region.
-Two routes could remove even this calibration: a space--time QG calibration with the same constellation sampler, or choosing $\kappa$ by withholding observed tracks, which needs no truth.
+\subsection{Why the reanalysis does not separate the rules}
+In the QG snapshots each error curve has a clear minimum (Fig.~\ref{fig:scaling}a), so a rule can err in both directions and the test has power.
+In the space--time reanalysis, at least in the 37$^\circ$N calibration box, the error is nearly flat for every spatial bandwidth below about $6\times10^{-4}$\,cycles\,km$^{-1}$ and rises only above it, so the calibration bounds the bandwidth from above but hardly locates it (Sect.~\ref{sec:res-transfer}; Appendix Fig.~\ref{fig:kappa}).
+Two features of this setting can produce such a plateau.
+First, a revisit interval of about 9 days leaves most of the space--time volume unobserved, and what the tracks do constrain is dominated by scales of a few hundred kilometres, which the MLP represents without help from the encoding.
+Second, at the calibrated bandwidths most Fourier features vary by less than one cycle across the box, so the spectral bias of the network itself, not $\sigma$, limits the resolved scales.
+The uncalibrated rules fail because their snapshot constants put them above the plateau; once calibrated, any bandwidth on the plateau performs alike, including the one tuned at 37$^\circ$N, and the inputs $R_d$, $\Delta t_{obs}$ and $U_{\rm eff}$ lose their leverage (Sect.~\ref{sec:res-ablation}).
+The constant depends on the observing system (snapshots against a 9-day revisit). Within one observing system a factor calibrated in one box served the other two to within 5\%, although the box-optimal factor differs by up to a factor of four (Appendix Fig.~\ref{fig:kappa}); whether this holds for other constellations, seasons or orbital phases was not tested.
+That SIREN beats every Fourier-feature variant in every box and on the benchmark shows that, in this regime, the representation matters more than the choice of a bandwidth within it.
+Whether $R_d$ carries information beyond the sampling in space--time mapping therefore remains open; testing it requires a setting in which the error curve has a clear minimum, as in the QG snapshots, for example denser sampling.
 
-\subsection{Implications for wide-swath altimetry}
-With today's constellation the sampling geometry, which is known exactly from the orbits, is a more useful prior for the bandwidth than the dynamics, which set the scale only where the data are dense enough to resolve it (Sect.~\ref{sec:res-ablation}).
-This yields a testable prediction for wide-swath altimetry.
-Within the swaths of SWOT the spacing $\Delta_{obs}$ falls well below $R_d$; the geometric-mean law then predicts that the optimal spatial bandwidth keeps rising as $\Delta_{obs}^{-1/2}$ instead of saturating at $1/R_d$ as the envelope would, while the long revisit should keep the temporal bandwidth sampling-limited.
+\subsection{A testable prediction for wide-swath altimetry}
+Within the swaths of SWOT the spacing $\Delta_{obs}$ falls well below $R_d$, outside the range of our sweeps.
+If the geometric-mean law extrapolates, the optimal spatial bandwidth of a network fitted to swath data should keep rising as $\Delta_{obs}^{-1/2}$ as the spacing shrinks, instead of saturating at $\alpha/R_d$ as the envelope predicts.
+This can be tested in an OSSE that fixes the noise level and the revisit pattern and thins the swath pixels step by step; a plateau of the optimum would refute the $-\tfrac12$ extrapolation.
+Spatially correlated swath noise must be modelled, because densely sampled but correlated pixels do not carry independent information.
 
 \subsection{Deformation radius or eddy scale?}
-Because $L_E/R_d$ varies only between \nLErdMin{} and \nLErdMax{} across our QG cases, the laboratory cannot tell $R_d$ and $L_E$ apart: the $L_E$ version of Eq.~(\ref{eq:geo}) collapses at least as well (coefficient of variation \nCvCLE\%).
-$R_d$ is nevertheless the practical input, because it is tabulated globally from hydrography while $L_E$ must itself be estimated from the field being mapped; separating the two requires QG runs in which $L_E/R_d$ is varied independently.
+Because $L_E/R_d$ varies only between \nLErdMin{} and \nLErdMax{} across family L, the laboratory cannot tell $R_d$ and $L_E$ apart: the $L_E$ version of the geometric-mean law collapses at least as well (CV of the per-radius medians \nCvCLE\%).
+$R_d$ is the practical input, because it is tabulated globally from hydrography while $L_E$ must be estimated from the field being mapped; separating the two needs runs that change friction or criticality at fixed $R_d$, so that $L_E/R_d$ varies independently.
 
-\subsection{Role of the agent}
-In the glider experiment the loop did what a search procedure does: it climbed the development score, and with four development episodes it over-fitted them.
-The pre-registered human priors made the development score worse but transferred slightly better; the difference is within the spread of random paths and is not claimed.
-Across the project, the decisive changes (the revisit cap on $\sigma_t$, the geometric-mean alternative to the envelope, the $\kappa$ protocol, the SIREN normalisation, the deterministic glider score) were triggered by verifier outputs that contradicted the plan, and each is logged with the evidence that triggered it.
-The lesson is about the verifier rather than the agent: what kept the study honest was a fixed score and a held-out split that the agent could not see.
-The human contribution was concentrated in the pre-registered priors; a different human could have written different priors, and our design does not measure that variance.
+\subsection{What the agent experiment measures}
+In the glider experiment the loop did what a search procedure does: it climbed the development score of the archived protocol and converged on a strategy that, once all strategies share one set of kinematics, behaves like the gradient heuristic.
+The comparison measures policy combinations, not the contribution of a human: the agent and human+agent rounds changed features, reward exponents and suppression scales together, and the human priors were written text, not online interventions.
+A sharper test would give the same planner the same number of evaluations under three proposal mechanisms (hand-written gradient rewards, random search over reward coefficients, and agent proposals), and cross the Okubo--Weiss term with the suppression scale in a factorial design.
+Gliders also measure temperature and salinity, not SSH; converting profiles to dynamic height requires a reference level and an error model that our idealised samples omit.
+Across the project, the trace records the main changes (the revisit cap on $\sigma_t$, the geometric-mean alternative, the $\kappa$ protocol, the SIREN normalisation, the deterministic glider score) together with the verifier output that triggered them; a fixed score and a test split evaluated only after development did more for the reliability of the study than the agent itself.
 
 \subsection{Limitations}
-The realistic test uses three boxes and one winter of the HYCOM reanalysis instead of the GLORYS reanalysis of the plan, and a noise-free constellation with idealised repeat-track geometry; the benchmark uses one region, and our implementation of its metrics is not the official one.
-All networks share one architecture and training budget, and their scores carry an optimisation noise of a few per cent that we average over only three seeds; the own-box oracle was searched with one seed and is therefore an approximate upper bound.
-The QG laboratory spans a narrow range of $L_E/R_d$, the held-out family has two cases, and the selection of the rule form depended on the order in which they became available.
-Finally, the ``human'' in the human--agent loop is a set of written priors; no human intervened during the experiments.
+The QG evidence rests on one snapshot per configuration; the four quadrants of a case share that snapshot, family L changes radius, latitude and criticality together, family S has two radii and was used to select the rule form, and the seed-paired check covers four cases.
+The realistic test uses three boxes and one winter of the HYCOM reanalysis instead of the GLORYS reanalysis of the plan, one orbital phase of a noise-free constellation with idealised repeat-track geometry, and a $\kappa$ selected on one box with one seed.
+All networks share one architecture and training budget; their scores carry an optimisation noise of a few per cent that we average over three seeds, and the region-specific reference was searched with one seed.
+The benchmark covers one region, and our implementation of its metrics is not the official one.
+The glider experiment has three test episodes, idealised SSH samples, and development decisions taken under the archived kinematics, although every strategy was re-scored under the corrected ones; the ``human'' in the loop is a set of written priors.

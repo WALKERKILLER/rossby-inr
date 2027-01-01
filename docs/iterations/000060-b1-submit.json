@@ -1,0 +1,20 @@
+{
+  "action": "submit",
+  "artifact_version": 1,
+  "at": "2026-12-31T05:58:18+00:00",
+  "base": "fc3e05dcc7c4c2e5326a0ad85151c99f8690ca64",
+  "failures": 0,
+  "id": 60,
+  "issues": [
+    "P0-01"
+  ],
+  "note_sha256": "fbbed11cae08bb28d29a53ca30d5b4123278235fe181e4bd34125a69a0f51d6d",
+  "previous_event": 59,
+  "role": "B",
+  "rule_sha256": "3415cdb34f515b96c01ff1c05bc8ea02df59e2c3b69b85f9439741db68dd085d",
+  "sha256": "dc15b8a7a5d3d948af78b824fbd027b53499662c138eb974a88e0558212ef2a2",
+  "spec_sha256": "c5ed82758d1f6fd9c852bc5ca613a306c5e04e1ba62f49006c3cd2eae20c5225",
+  "status": "agent",
+  "task": "B1",
+  "version": 2
+}

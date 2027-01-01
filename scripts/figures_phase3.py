@@ -12,6 +12,7 @@ import numpy as np
 from rossby_inr import plotting as P
 
 RES = Path("results")
+NATL60 = "phase3_natl60_noon.jsonl"  # daily means labelled at noon (corrected protocol)
 LABEL = {"Random": "Random", "Max-gradient": "Max-gradient", "Max-variance": "Max-variance"}
 ZH_NAMES = {
     "Random": "随机",
@@ -35,145 +36,164 @@ def label(policy):
     return LABEL.get(policy, policy)
 
 
+GLIDER = RES / "phase3_glider_corrected.jsonl"
+GCACHE = RES / "runs_glider" / "feasible-v1-noon"
+TEST_DATES = {21: "2012-10-22", 52: "2012-11-22", 335: "2013-09-01"}
+FINAL = ["Max-gradient", "Max-variance", "agent_only:v2", "human_agent:v2"]
+MARK = {"Max-gradient": "s", "Max-variance": "^", "Agent only": "o", "Human+Agent": "D"}
+
+
 def load_glider():
-    return [json.loads(x) for x in (RES / "phase3_glider.jsonl").read_text().splitlines()]
+    return [json.loads(x) for x in GLIDER.read_text().splitlines()]
 
 
-def final_versions(rows):
-    """Last development version of each agent arm (the one evaluated on the test split)."""
-    tested = {r["policy"] for r in rows if r["split"] == "test"}
-    return tested
+def paired(rows, split="test"):
+    """Blind-zone RMSE change relative to the mean of the random paths of the same episode (%).
+
+    g and r are reductions relative to the satellite-only analysis (%); the RMSE of a policy
+    relative to that of random paths is then 100 (g - r) / (100 - r).
+    """
+    out = {}
+    for D in sorted({r["episode"] for r in rows if r["split"] == split}):
+        ep = [r for r in rows if r["split"] == split and r["episode"] == D]
+        rnd = np.array([r["blind_rmse_gain_pct"] for r in ep if r["policy"] == "Random"])
+        mu = rnd.mean()
+        out[D] = {"Random": 100 * (rnd - mu) / (100 - mu)}
+        for r in ep:
+            if r["policy"] != "Random":
+                out[D][r["policy"]] = 100 * (r["blind_rmse_gain_pct"] - mu) / (100 - mu)
+    return out
 
 
-def figure4(test_D=21, chosen=None):
+def figure4(test_D=21):
     rows = load_glider()
-    tested = final_versions(rows)
     P.setup()
     fig = plt.figure(figsize=(P.COL2, 2.9))
     gs = fig.add_gridspec(
-        1, 3, width_ratios=[1.0, 1.0, 1.15], wspace=0.62, left=0.01, right=0.985, bottom=0.15
+        1,
+        3,
+        width_ratios=[1.0, 1.3, 1.0],
+        wspace=0.55,
+        left=0.01,
+        right=0.985,
+        bottom=0.17,
+        top=0.84,
     )
-    # (a) map of the test episode
+    # (a) map of the first test episode with the paths of every final strategy
     ax = fig.add_subplot(gs[0, 0])
-    feats = sorted(
-        (RES / "runs_glider").glob(f"features_D{test_D}_*.npz"), key=lambda q: q.stat().st_mtime
-    )
+    feats = sorted(GCACHE.glob(f"features_D{test_D}_*.npz"), key=lambda q: q.stat().st_mtime)
     f = np.load(feats[-1])
-    ow = f["ow"]
+    ext = [0, 200, 0, 200]
     ax.imshow(
-        np.clip(ow, -2, 2),
+        np.clip(f["ow"], -2, 2),
         origin="lower",
         cmap=P.DIVERGING,
         vmin=-2,
         vmax=2,
         alpha=0.45,
-        extent=[0, 200, 0, 200],
+        extent=ext,
     )
     blind = np.ma.masked_where(f["gap"] <= 2 * np.median(f["gap"]), np.ones_like(f["gap"]))
-    ax.imshow(
-        blind, origin="lower", cmap="Greys", vmin=0, vmax=4, alpha=0.6, extent=[0, 200, 0, 200]
-    )
-    for pol in sorted(tested):
-        path = RES / "runs_glider" / f"paths_D{test_D}_{pol.replace(':', '_')}_0.npy"
+    ax.imshow(blind, origin="lower", cmap="Greys", vmin=0, vmax=4, alpha=0.6, extent=ext)
+    for pol in ["Random", *FINAL]:
+        path = GCACHE / f"paths_D{test_D}_{pol.replace(':', '_')}_0.npy"
         if not path.exists():
             continue
-        for p in np.load(path, allow_pickle=True):
-            p = np.asarray(p, float)
+        for q in np.load(path, allow_pickle=True):
+            q = np.asarray(q, float)
             ax.plot(
-                p[:, 0] / 4.38 + 100,
-                p[:, 1] / 5.56 + 100,
-                lw=1.3,
+                q[:, 0] / 4.38 + 100,
+                q[:, 1] / 5.56 + 100,
+                lw=1.2,
                 color=P.METHOD_COLORS[label(pol)],
             )
-    ax.set(
-        xticks=[],
-        yticks=[],
-        title=P.tr(f"(a) test day {test_D}: paths on $W$", f"(a) 测试日 {test_D}：$W$ 上的路径"),
-    )
-    # (b) gains per strategy (dev mean +- sd, test marker)
-    ax = fig.add_subplot(gs[0, 1])
-    order = ["Random", "Max-gradient", "Max-variance", "Agent only", "Human+Agent"]
-    for i, lab in enumerate(order):
-        pols = [p for p in tested if label(p) == lab]
-        if not pols:
-            continue
-        dev = [
-            r["blind_rmse_gain_pct"] for r in rows if r["split"] == "dev" and r["policy"] in pols
-        ]
-        tst = [
-            r["blind_rmse_gain_pct"] for r in rows if r["split"] == "test" and r["policy"] in pols
-        ]
-        c = P.METHOD_COLORS[lab]
-        ax.barh(
-            i,
-            np.mean(dev),
-            xerr=np.std(dev),
-            color=c,
-            height=0.6,
-            alpha=0.85,
-            error_kw={"lw": 0.6, "ecolor": P.MUTED},
-        )
-        ax.plot(np.mean(tst), i, marker="D", color=P.INK, ms=3.5, lw=0)
-    ax.set_yticks(range(len(order)), [disp(o) for o in order])
-    ax.invert_yaxis()
-    ax.axvline(0, color=P.MUTED, lw=0.6)
-    ax.set(
-        xlabel=P.tr("blind-zone RMSE reduction (\\%)", "盲区 RMSE 降幅 (\\%)"),
-        title=P.tr(
-            "(b) dev (bars) and test ($\\diamond$)", "(b) 开发集（柱）与测试集（$\\diamond$）"
+    ax.set(xticks=[], yticks=[])
+    ax.set_title(
+        P.tr(
+            f"(a) test episode from {TEST_DATES[test_D]}",
+            f"(a) 测试时段（始于 {TEST_DATES[test_D]}）",
         ),
+        fontsize=7.5,
     )
-    # (c) development rounds of the two agent arms
-    ax = fig.add_subplot(gs[0, 2])
-    for arm, lab in (("agent_only", "Agent only"), ("human_agent", "Human+Agent")):
-        vers = []
-        for r in rows:
-            if r["split"] == "dev" and r["policy"].startswith(arm + ":"):
-                v = r["policy"].split(":")[1]
-                if v not in vers:
-                    vers.append(v)
-        ys = [
-            np.mean(
-                [
-                    r["blind_rmse_gain_pct"]
-                    for r in rows
-                    if r["split"] == "dev" and r["policy"] == f"{arm}:{v}"
-                ]
-            )
-            for v in vers
-        ]
-        ax.plot(range(len(ys)), ys, marker="o", color=P.METHOD_COLORS[lab], label=disp(lab))
-    for lab, ls in (("Max-gradient", "--"), ("Random", ":")):
-        v = [
-            r["blind_rmse_gain_pct"]
-            for r in rows
-            if r["split"] == "dev" and label(r["policy"]) == lab
-        ]
-        m = np.mean(v)
-        ax.axhline(m, color=P.METHOD_COLORS[lab], lw=0.8, ls=ls)
-        # direct labels: the reference lines stay out of the legend
-        right = lab == "Random"
-        ax.text(
-            2.0 if right else 0.0,
-            m + (0.03 if right else -0.03),
-            P.tr(f"{lab} (dev)", f"{disp(lab)}（开发集）"),
-            ha="right" if right else "left",
-            va="bottom" if right else "top",
-            fontsize=6,
-            color=P.MUTED,
+    # (b) per-episode paired difference with the distribution of random paths
+    ax = fig.add_subplot(gs[0, 1])
+    pt = paired(rows)
+    rng = np.random.default_rng(0)
+    for i, d in enumerate(pt.values()):
+        rr = d["Random"]
+        ax.scatter(
+            rr,
+            i + rng.uniform(-0.12, 0.12, len(rr)),
+            s=7,
+            color=P.METHOD_COLORS["Random"],
+            lw=0,
+            alpha=0.8,
+            label=disp("Random") if i == 0 else None,
         )
-    ax.set_xticks([0, 1, 2], ["v0", "v1", "v2"])
+        for k, pol in enumerate(FINAL):
+            if pol in d:
+                lab = label(pol)
+                ax.plot(
+                    d[pol],
+                    i - 0.3 + 0.15 * k,
+                    MARK[lab],
+                    color=P.METHOD_COLORS[lab],
+                    ms=4,
+                    label=disp(lab) if i == 0 else None,
+                )
+    ax.axvline(0, color=P.MUTED, lw=0.6)
+    ax.set_yticks(range(len(pt)), [TEST_DATES.get(D, D) for D in pt])
+    ax.invert_yaxis()
     ax.set(
-        xlabel=P.tr("development round", "开发轮次"),
-        ylabel=P.tr("dev blind-zone gain (\\%)", "开发集盲区增益 (\\%)"),
-        title=P.tr("(c) verifier-grounded rounds", "(c) 验证器驱动的迭代"),
+        xlabel=P.tr(
+            "blind-zone RMSE reduction vs. random mean (\\%)", "相对随机均值的盲区 RMSE 降幅 (\\%)"
+        ),
+        title=P.tr("(b) test episodes, paired", "(b) 留出测试时段（配对）"),
     )
-    ax.legend(frameon=False, loc="lower right", bbox_to_anchor=(1.0, 0.1), fontsize=6)
+    h, lab_ = ax.get_legend_handles_labels()
+    fig.legend(  # one row above the panels, clear of the tick labels of (c)
+        h,
+        lab_,
+        loc="upper center",
+        bbox_to_anchor=(0.5, 1.0),
+        ncol=len(lab_),
+        frameon=False,
+        fontsize=7,
+        handletextpad=0.2,
+        columnspacing=1.2,
+    )
+    # (c) equal-weight mean over episodes: development vs held-out (same corrected protocol)
+    ax = fig.add_subplot(gs[0, 2])
+    dev = paired(rows, "dev")
+    for k, pol in enumerate(FINAL):
+        lab = label(pol)
+        for j, (split, d) in enumerate((("dev", dev), ("test", pt))):
+            v = [e[pol] for e in d.values() if pol in e]
+            if not v:
+                continue
+            ax.plot(
+                np.mean(v),
+                k + 0.18 * (2 * j - 1),
+                MARK[lab],
+                color=P.METHOD_COLORS[lab],
+                ms=4,
+                mfc=P.METHOD_COLORS[lab] if split == "test" else "white",
+            )
+            ax.plot(
+                [min(v), max(v)], [k + 0.18 * (2 * j - 1)] * 2, color=P.METHOD_COLORS[lab], lw=0.7
+            )
+    ax.axvline(0, color=P.MUTED, lw=0.6)
+    ax.set_yticks(range(len(FINAL)), [disp(label(p)) for p in FINAL])
+    ax.invert_yaxis()
+    ax.set(
+        xlabel=P.tr("mean over episodes (\\%)", "各时段等权均值 (\\%)"),
+        title=P.tr("(c) dev (open) vs. test (filled)", "(c) 开发（空心）与测试（实心）"),
+    )
     P.save(fig, "fig4_glider")
 
 
 def table_natl60():
-    rows = [json.loads(x) for x in (RES / "phase3_natl60.jsonl").read_text().splitlines()]
+    rows = [json.loads(x) for x in (RES / NATL60).read_text().splitlines()]
     first = {}
     for r in rows:
         first.setdefault(r["method"], r)

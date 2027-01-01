@@ -93,23 +93,25 @@ def effective_resolution_stack(truth, pred, dx, periodic=False, threshold=0.5) -
     return float(2 * np.pi / kx)
 
 
-def laplacian(field: np.ndarray, dx: float, periodic=True) -> np.ndarray:
+def laplacian(field: np.ndarray, dx: float, periodic=True, dy: float | None = None) -> np.ndarray:
+    dy = dx if dy is None else dy
     if periodic:
         ny, nx = field.shape
         kx = 2 * np.pi * np.fft.fftfreq(nx, d=dx)
-        ky = 2 * np.pi * np.fft.fftfreq(ny, d=dx)
+        ky = 2 * np.pi * np.fft.fftfreq(ny, d=dy)
         K2 = kx[None, :] ** 2 + ky[:, None] ** 2
         return np.real(np.fft.ifft2(-K2 * np.fft.fft2(field)))
-    gy, gx = np.gradient(field, dx)
-    return np.gradient(gx, dx, axis=1) + np.gradient(gy, dx, axis=0)
+    gy, gx = np.gradient(field, dy, dx)
+    return np.gradient(gx, dx, axis=1) + np.gradient(gy, dy, axis=0)
 
 
-def okubo_weiss(psi: np.ndarray, dx: float, periodic=True) -> np.ndarray:
+def okubo_weiss(psi: np.ndarray, dx: float, periodic=True, dy: float | None = None) -> np.ndarray:
     """W = s_n^2 + s_s^2 - zeta^2 from a streamfunction-like field (u=-psi_y, v=psi_x)."""
+    dy = dx if dy is None else dy
     if periodic:
         ny, nx = psi.shape
         kx = 2 * np.pi * np.fft.fftfreq(nx, d=dx)[None, :]
-        ky = 2 * np.pi * np.fft.fftfreq(ny, d=dx)[:, None]
+        ky = 2 * np.pi * np.fft.fftfreq(ny, d=dy)[:, None]
         P = np.fft.fft2(psi)
 
         def d(op):
@@ -117,10 +119,10 @@ def okubo_weiss(psi: np.ndarray, dx: float, periodic=True) -> np.ndarray:
 
         pxx, pyy, pxy = d(-kx * kx), d(-ky * ky), d(-kx * ky)
     else:
-        py, px = np.gradient(psi, dx)
+        py, px = np.gradient(psi, dy, dx)
         pxx = np.gradient(px, dx, axis=1)
-        pyy = np.gradient(py, dx, axis=0)
-        pxy = np.gradient(px, dx, axis=0)
+        pyy = np.gradient(py, dy, axis=0)
+        pxy = np.gradient(px, dy, axis=0)
     # u = -psi_y, v = psi_x  ->  s_n = u_x - v_y = -2 psi_xy, s_s = v_x + u_y = psi_xx - psi_yy
     sn = -2 * pxy
     ss = pxx - pyy

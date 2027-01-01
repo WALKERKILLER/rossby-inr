@@ -1,0 +1,23 @@
+{
+  "action": "approve",
+  "artifact_version": 1,
+  "at": "2026-12-31T09:00:20+00:00",
+  "base": "fc3e05dcc7c4c2e5326a0ad85151c99f8690ca64",
+  "failures": 0,
+  "id": 87,
+  "issues": [
+    "P0-04",
+    "P1-10",
+    "P2-02"
+  ],
+  "note_sha256": "adf1548957a2ecac04a4b18369eff55038466d97a7b6f2057f831d2068114b31",
+  "previous_event": 86,
+  "review_sha256": "e7161f99383f594633f41a0c6bb33fe0ecbc90414d8ca1fe5a2188a7c735ccdc",
+  "role": "agent",
+  "rule_sha256": "cd55ccc7e8cb9296074b2ff06a86c54d8b95e81f6bca3b2378519c1839161ce4",
+  "sha256": "56e42162431c79d999baf71f7d1a261867ca696eeae42031da4540529f74af31",
+  "spec_sha256": "f9344a5cd6465757c8943d67e8d4f08bd0f7863d27cd0a0a79917fcaad4aac4d",
+  "status": "done",
+  "task": "D4",
+  "version": 1
+}

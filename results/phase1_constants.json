@@ -1,5 +1,40 @@
 {
   "n_cases_L": 160,
+  "S_regret": {
+    "all": {
+      "n": 40,
+      "geo_median_pct": 5.31261959462046,
+      "min_median_pct": 26.94810118519264,
+      "geo_p90_pct": 15.929695623055832,
+      "min_p90_pct": 96.21180388385034,
+      "geo_wins": 29,
+      "min_wins": 11,
+      "paired_median_geo_minus_min_pct": -18.555856637081817,
+      "out_of_grid": 0
+    },
+    "15": {
+      "n": 20,
+      "geo_median_pct": 3.239837547016844,
+      "min_median_pct": 2.1925983819969463,
+      "geo_p90_pct": 9.305560868504195,
+      "min_p90_pct": 41.244478696032644,
+      "geo_wins": 13,
+      "min_wins": 7,
+      "paired_median_geo_minus_min_pct": -1.032230210044105,
+      "out_of_grid": 0
+    },
+    "40": {
+      "n": 20,
+      "geo_median_pct": 6.791077029912939,
+      "min_median_pct": 54.89767278713305,
+      "geo_p90_pct": 19.96783506134766,
+      "min_p90_pct": 126.72081135843845,
+      "geo_wins": 16,
+      "min_wins": 4,
+      "paired_median_geo_minus_min_pct": -48.70425035790221,
+      "out_of_grid": 0
+    }
+  },
   "form": "geo",
   "form_selected_by": "S_median_regret",
   "C": 0.07247233793163359,
@@ -16,6 +51,12 @@
     "40": 7.404973506201136
   },
   "physics_limited_cases": 68,
+  "physics_limited_cases_by_rd": {
+    "10": 8,
+    "15": 12,
+    "25": 20,
+    "40": 28
+  },
   "alpha_star_by_rd": {
     "10": 0.09201775665516161,
     "15": 0.09972236703553822,
@@ -24,6 +65,15 @@
   },
   "cv_alpha_rd": 0.15615989156566887,
   "cv_alpha_le": 0.11262998216111159,
+  "alpha_star_by_rd_all": {
+    "10": 0.04430469432084837,
+    "15": 0.05140791148407747,
+    "25": 0.07616437207623955,
+    "40": 0.11604106600205924
+  },
+  "cv_alpha_rd_all": 0.45003802883241634,
+  "cv_alpha_rd_per_curve": 0.3387171399167849,
+  "cv_alpha_rd_all_per_curve": 0.5738557402467895,
   "C_star_by_rd": {
     "10": 0.07161319906346653,
     "15": 0.07192277923023979,
@@ -32,6 +82,7 @@
   },
   "cv_C_rd": 0.037275109315352564,
   "cv_C_le": 0.009220702636311914,
+  "cv_C_rd_per_curve": 0.1596912215136646,
   "models": [
     {
       "model": "Rd only",

@@ -32,54 +32,75 @@ ALT_NAME = {"geo": "geometric-mean law", "min": "min envelope (pre-registered)"}
 # Phase 2 runs the pre-registered envelope as the primary rule and the geometric-mean law as the
 # alternative, explicitly, whatever form the Phase-1 analysis selects (both are reported).
 PRIMARY, ALT = "min", "geo"
-EVAL = slice(9, 49)
+EVAL = slice(9, 49)  # scored frames: 2015-01-11T03Z .. 2015-02-20T03Z on the UTC clock
 NOISE_M = 0.0
+HALF_WINDOW_DAYS = 5.0  # observations within +-5 days define "observed" pixels and Delta_obs
+DEFAULT_OUT = {"utc": "results/phase2_utc.jsonl", "index": "results/phase2.jsonl"}
 
 
 def load(region):
     d = np.load(f"data/processed/hycom_{region}.npz")
-    return d["ssh"].astype(float), d["x_km"], json.loads(str(d["meta"]))
+    return d["ssh"].astype(float), d["time_days"].astype(float), json.loads(str(d["meta"]))
 
 
-def observe(ssh, meta, seed=0):
+def observe(ssh, frame_t, meta, clock, seed=0):
+    """Simulated constellation samples; returns (x, y, masks, slot_t, frame_t).
+
+    ``clock="utc"``: HYCOM frames sit at their true times (24-30 h apart); the constellation
+    passes once per physical day and samples SSH interpolated linearly between the two
+    neighbouring frames (never extrapolated). ``clock="index"`` reproduces the archived
+    equal-step protocol in which frame k is treated as day k.
+    """
     nt, n, _ = ssh.shape
     dx = meta["dx_km"]
-    masks = constellation_obs(nt, n, dx, meta["lat0"], phase_seed=seed)
+    if clock == "index":
+        frame_t = np.arange(nt, dtype=float)
+        slot_t = frame_t.copy()
+    else:
+        slot_t = np.arange(int(np.floor(frame_t[-1])) + 1, dtype=float)
+    masks = np.asarray(constellation_obs(len(slot_t), n, dx, meta["lat0"], phase_seed=seed))
     xc = (np.arange(n) + 0.5) * dx
     X, Y = np.meshgrid(xc, xc)
     pts, val = [], []
-    for t, m in enumerate(masks):
-        pts.append(np.c_[X[m], Y[m], np.full(m.sum(), float(t))])
-        val.append(ssh[t][m])
+    for q, m in zip(slot_t, masks, strict=True):
+        b = int(np.searchsorted(frame_t, q))
+        if frame_t[b] == q:
+            field = ssh[b]
+        else:
+            w = (q - frame_t[b - 1]) / (frame_t[b] - frame_t[b - 1])
+            assert 0.0 < w < 1.0
+            field = (1 - w) * ssh[b - 1] + w * ssh[b]
+        pts.append(np.c_[X[m], Y[m], np.full(m.sum(), q)])
+        val.append(field[m])
     rng = np.random.default_rng(seed + 99)
     val = np.concatenate(val)
     val = val + NOISE_M * rng.standard_normal(val.shape)
-    return np.concatenate(pts), val, masks
+    return np.concatenate(pts), val, masks, slot_t, frame_t
 
 
-def delta_obs(masks, dx, window=10):
-    """2 x mean distance to nearest observation within +-window/2 days, averaged over days."""
-    nt = len(masks)
-    out = []
-    for t in range(EVAL.start, EVAL.stop, 4):
-        lo, hi = max(0, t - window // 2), min(nt, t + window // 2 + 1)
-        m = np.any(masks[lo:hi], axis=0)
-        out.append(2 * distance_to_obs(m, dx).mean())
-    return float(np.mean(out))
+def near_mask(masks, slot_t, t):
+    """Pixels observed within +-HALF_WINDOW_DAYS of time t."""
+    return np.any(masks[np.abs(slot_t - t) <= HALF_WINDOW_DAYS], axis=0)
 
 
-def eval_grid(n, dx, nt):
+def delta_obs(masks, slot_t, frame_t, dx):
+    """2 x mean distance to the nearest observation within +-5 days, every 4th scored frame."""
+    ev = frame_t[EVAL][::4]
+    return float(np.mean([2 * distance_to_obs(near_mask(masks, slot_t, t), dx).mean() for t in ev]))
+
+
+def eval_grid(n, dx, frame_t):
     xc = (np.arange(n) + 0.5) * dx
-    T, Y, X = np.meshgrid(np.arange(nt, dtype=float), xc, xc, indexing="ij")
+    T, Y, X = np.meshgrid(np.asarray(frame_t, float), xc, xc, indexing="ij")
     return np.c_[X.ravel(), Y.ravel(), T.ravel()]
 
 
-def score(truth, pred, masks, dx):
+def score(truth, pred, masks, slot_t, frame_t, dx):
     tr, pr = truth[EVAL], pred[EVAL]
-    rows = []
-    for t in range(tr.shape[0]):
-        m = np.any(masks[max(0, EVAL.start + t - 5) : EVAL.start + t + 6], axis=0)
-        rows.append(verify(tr[t], pr[t], m, dx, periodic=False))
+    rows = [
+        verify(a, b, near_mask(masks, slot_t, t), dx, periodic=False)
+        for a, b, t in zip(tr, pr, frame_t[EVAL], strict=True)
+    ]
     keys = ["nrmse", "rmse", "vorticity_corr", "high_k_tail_overshoot_db", "blind_zone_error_ratio"]
     out = {k: float(np.mean([r[k] for r in rows])) for k in keys}
     out["eff_res_km"] = effective_resolution_stack(tr, pr, dx)
@@ -96,29 +117,52 @@ def main():
     ap = argparse.ArgumentParser()
     ap.add_argument(
         "--stage",
-        choices=["tune", "oracle", "calibrate", "transfer", "ablate", "counterfactual"],
+        choices=[
+            "tune",
+            "oracle",
+            "calibrate",
+            "transfer",
+            "ablate",
+            "counterfactual",
+            "kappa_sens",
+        ],
         required=True,
     )
     ap.add_argument("--iters", type=int, default=3000)
     ap.add_argument("--seeds", type=int, default=3)
-    ap.add_argument("--out", default="results/phase2.jsonl")
-    ap.add_argument("--sx-grid", type=float, nargs="*", default=list(np.geomspace(2e-3, 4e-2, 6)))
-    ap.add_argument("--st-grid", type=float, nargs="*", default=[0.01, 0.03, 0.1, 0.3])
+    ap.add_argument("--clock", choices=["utc", "index"], default="utc")
+    ap.add_argument("--out", default=None, help="default: results/phase2_<clock>.jsonl")
+    # one bandwidth grid for MID tuning and for the region-specific references (cycles/km, /day)
+    ap.add_argument("--sx-grid", type=float, nargs="*", default=list(np.geomspace(2e-4, 2e-2, 9)))
+    ap.add_argument(
+        "--st-grid", type=float, nargs="*", default=[0.001, 0.002, 0.004, 0.01, 0.03, 0.1]
+    )
     ap.add_argument("--tune-methods", nargs="*", default=["ff", "siren", "oi"])
     ap.add_argument("--oi-device", default=None)
-    ap.add_argument("--oi-lx", type=float, nargs="*", default=[50.0, 75.0, 100.0, 150.0])
+    ap.add_argument(
+        "--oi-lx", type=float, nargs="*", default=[50.0, 75.0, 100.0, 150.0, 200.0, 300.0]
+    )
     ap.add_argument("--oi-lt", type=float, nargs="*", default=[5.0, 10.0, 20.0])
     ap.add_argument(
         "--only", nargs="*", default=["oi", "ff", "siren", "pgff", "pgffk", "pgffa", "pgffg"]
     )
     ap.add_argument("--calibrate", nargs="*", default=["pgff", "pgff_alt"])
-    ap.add_argument("--kappa-grid", type=float, nargs="*", default=list(np.geomspace(0.1, 1.4, 8)))
-    # per-box oracle (upper bound for FF): finer and lower than the MID tuning grid, so that it
-    # also covers the bandwidths chosen by the rule
-    ap.add_argument("--oracle-sx", type=float, nargs="*", default=list(np.geomspace(2e-4, 2e-3, 7)))
-    ap.add_argument("--oracle-st", type=float, nargs="*", default=[0.001, 0.002, 0.004, 0.01, 0.03])
+    ap.add_argument(
+        "--kappa-grid", type=float, nargs="*", default=list(np.geomspace(0.05, 0.8, 13))
+    )
+    # sensitivity of both calibrated rules to kappa in every box (three seeds per value)
+    ap.add_argument(
+        "--sens-kappa", type=float, nargs="*", default=list(np.geomspace(0.05, 0.8, 13)[::2])
+    )
+    # region-specific FF reference: the same single-seed search as "tune", on each box's own
+    # truth; an approximate empirical reference, not a strict upper bound
+    ap.add_argument("--oracle-sx", type=float, nargs="*", default=None, help="default: --sx-grid")
+    ap.add_argument("--oracle-st", type=float, nargs="*", default=None, help="default: --st-grid")
     ap.add_argument("--regions", nargs="*", default=list(REGIONS))
     a = ap.parse_args()
+    a.out = a.out or DEFAULT_OUT[a.clock]
+    a.oracle_sx = a.oracle_sx or a.sx_grid
+    a.oracle_st = a.oracle_st or a.st_grid
     cpath = Path("results/phase1_constants.json")
     needs_rule = a.stage not in ("tune", "oracle") and not (
         a.stage == "transfer" and set(a.only) <= {"oi", "ff", "siren"}
@@ -129,9 +173,10 @@ def main():
     out = open(a.out, "a")
     seeds = list(range(a.seeds))
     data = {r: load(r) for r in REGIONS}
-    obs = {r: observe(data[r][0], data[r][2]) for r in REGIONS}
+    obs = {r: observe(data[r][0], data[r][1], data[r][2], a.clock) for r in REGIONS}
 
     def log(rec):
+        rec = {"clock": a.clock, **rec}
         out.write(json.dumps(rec) + "\n")
         out.flush()
         print(json.dumps(rec), flush=True)
@@ -145,14 +190,14 @@ def main():
         (ablations: hold one physical input at its MID value)."""
         ssh, _, meta = data[region]
         if region not in measured:  # observation-derived inputs, computed once per region
-            x, y, masks = obs[region]
-            dobs = delta_obs(masks, meta["dx_km"])
+            x, y, masks, slot_t, frame_t = obs[region]
+            dobs = delta_obs(masks, slot_t, frame_t, meta["dx_km"])
             xc = (np.arange(ssh.shape[1]) + 0.5) * meta["dx_km"]
             X, Y = np.meshgrid(xc, xc)
             measured[region] = {
                 "delta_obs_km": dobs,
                 "dt_obs_day": revisit_interval(
-                    x, np.c_[X.ravel(), Y.ravel()], np.arange(EVAL.start, EVAL.stop, 3), dobs / 2
+                    x, np.c_[X.ravel(), Y.ravel()], frame_t[EVAL][::3], dobs / 2
                 ),
                 "urms_km_day": along_track_urms(x[:, 0], x[:, 1], x[:, 2], y, meta["lat0"]),
             }
@@ -179,8 +224,8 @@ def main():
     if a.stage == "tune":
         # oracle grid search on MID only, for each baseline family
         ssh, _, meta = data["MID_37N"]
-        x, y, masks = obs["MID_37N"]
-        grid = eval_grid(ssh.shape[1], meta["dx_km"], ssh.shape[0])
+        x, y, masks, slot_t, frame_t = obs["MID_37N"]
+        grid = eval_grid(ssh.shape[1], meta["dx_km"], frame_t)
         kinds = [k for k in ("ff", "siren") if k in a.tune_methods]
         for kind, st_ in [(k, st) for k in kinds for st in a.st_grid]:
             t0 = time.time()
@@ -188,7 +233,7 @@ def main():
             specs = [EncodingSpec(kind, sigma_x=sx, sigma_t=st, seed=0) for sx, st in configs]
             P = fit_ensemble(specs, x, y, grid, FitConfig(iters=a.iters, lr=DEFAULT_LR[kind]))
             for (sx, st), p in zip(configs, P, strict=True):
-                s_ = score(ssh, p.reshape(ssh.shape), masks, meta["dx_km"])
+                s_ = score(ssh, p.reshape(ssh.shape), masks, slot_t, frame_t, meta["dx_km"])
                 log(
                     {
                         "stage": "tune",
@@ -202,7 +247,7 @@ def main():
         for Lx in a.oi_lx if "oi" in a.tune_methods else ():
             for Lt in a.oi_lt:
                 p = gaussian_oi(x, y, grid, Lx=Lx, Lt=Lt, noise=0.01, device=a.oi_device)
-                s = score(ssh, p.reshape(ssh.shape), masks, meta["dx_km"])
+                s = score(ssh, p.reshape(ssh.shape), masks, slot_t, frame_t, meta["dx_km"])
                 log({"stage": "tune", "method": "oi", "Lx": Lx, "Lt": Lt, **s})
         return
 
@@ -211,9 +256,9 @@ def main():
         # as "tune", then the selected bandwidths re-fitted with all seeds as in "transfer"
         for region in a.regions:
             ssh, _, meta = data[region]
-            x, y, masks = obs[region]
+            x, y, masks, slot_t, frame_t = obs[region]
             dx = meta["dx_km"]
-            grid = eval_grid(ssh.shape[1], dx, ssh.shape[0])
+            grid = eval_grid(ssh.shape[1], dx, frame_t)
             best = None
             for st_ in a.oracle_st:
                 t0 = time.time()
@@ -221,19 +266,19 @@ def main():
                 specs = [EncodingSpec("ff", sigma_x=sx, sigma_t=st, seed=0) for sx, st in configs]
                 P = fit_ensemble(specs, x, y, grid, FitConfig(iters=a.iters, lr=DEFAULT_LR["ff"]))
                 for (sx, st), p in zip(configs, P, strict=True):
-                    s_ = score(ssh, p.reshape(ssh.shape), masks, dx)
+                    s_ = score(ssh, p.reshape(ssh.shape), masks, slot_t, frame_t, dx)
                     rec = {"stage": "oracle_search", "region": region, "method": "ff"}
                     log({**rec, "sigma_x": sx, "sigma_t": st, **s_, "wall_s": time.time() - t0})
                     if best is None or s_["nrmse"] < best[2]:
                         best = (sx, st, s_["nrmse"])
             t0 = time.time()
             P = run_inr("ff", best[0], best[1], x, y, grid, seeds, a.iters)
-            ss = [score(ssh, p.reshape(ssh.shape), masks, dx) for p in P]
+            ss = [score(ssh, p.reshape(ssh.shape), masks, slot_t, frame_t, dx) for p in P]
             log(
                 {
                     "stage": "oracle",
                     "region": region,
-                    "method": "FF (oracle, own box)",
+                    "method": "FF (region-specific reference)",
                     "sigma_x": best[0],
                     "sigma_t": best[1],
                     **{k: float(np.mean([s[k] for s in ss])) for k in ss[0]},
@@ -246,14 +291,17 @@ def main():
     if a.stage == "calibrate":
         # one overall factor on (alpha, beta), oracle-selected on MID like the baselines
         ssh, _, meta = data["MID_37N"]
-        x, y, masks = obs["MID_37N"]
-        grid = eval_grid(ssh.shape[1], meta["dx_km"], ssh.shape[0])
+        x, y, masks, slot_t, frame_t = obs["MID_37N"]
+        grid = eval_grid(ssh.shape[1], meta["dx_km"], frame_t)
         forms = [(m, f) for m, f in (("pgff", PRIMARY), ("pgff_alt", ALT)) if m in a.calibrate]
         phs = [(m, physics("MID_37N", kappa=k, form=f)) for m, f in forms for k in a.kappa_grid]
         specs = [EncodingSpec("ff", sigma_x=p["sigma_x"], sigma_t=p["sigma_t"]) for _, p in phs]
-        P = fit_ensemble(specs, x, y, grid, FitConfig(iters=a.iters, lr=DEFAULT_LR["ff"]))
+        cfg = FitConfig(iters=a.iters, lr=DEFAULT_LR["ff"])
+        P = np.concatenate(  # chunks of 8 networks keep GPU memory bounded
+            [fit_ensemble(specs[i : i + 8], x, y, grid, cfg) for i in range(0, len(specs), 8)]
+        )
         for (m, ph), p in zip(phs, P, strict=True):
-            s_ = score(ssh, p.reshape(ssh.shape), masks, meta["dx_km"])
+            s_ = score(ssh, p.reshape(ssh.shape), masks, slot_t, frame_t, meta["dx_km"])
             log({"stage": "calibrate", "method": m, "kappa": ph["kappa"], **s_, "physics": ph})
         return
 
@@ -269,9 +317,9 @@ def main():
 
     for region in REGIONS:
         ssh, _, meta = data[region]
-        x, y, masks = obs[region]
+        x, y, masks, slot_t, frame_t = obs[region]
         dx = meta["dx_km"]
-        grid = eval_grid(ssh.shape[1], dx, ssh.shape[0])
+        grid = eval_grid(ssh.shape[1], dx, frame_t)
         # ablations and counterfactuals perturb the calibrated rule when a kappa exists
         k0 = kappa["kappa"] if (kappa is not None and a.stage != "transfer") else 1.0
         ph = physics(region, kappa=k0) if consts else None
@@ -279,7 +327,7 @@ def main():
         def inr_eval(name, kind, sx, st, lap=0.0, extra=None):
             t0 = time.time()
             P = run_inr(kind, sx, st, x, y, grid, seeds, a.iters, lap)
-            ss = [score(ssh, p.reshape(ssh.shape), masks, dx) for p in P]
+            ss = [score(ssh, p.reshape(ssh.shape), masks, slot_t, frame_t, dx) for p in P]
             rec = {
                 "stage": a.stage,
                 "region": region,
@@ -314,7 +362,7 @@ def main():
                         "stage": "transfer",
                         "region": region,
                         "method": "OI (tuned@MID)",
-                        **score(ssh, p.reshape(ssh.shape), masks, dx),
+                        **score(ssh, p.reshape(ssh.shape), masks, slot_t, frame_t, dx),
                     }
                 )
             for kind, name in (("ff", "FF (tuned@MID)"), ("siren", "SIREN (tuned@MID)")):
@@ -387,6 +435,8 @@ def main():
                     extra={"physics_ablated": pm},
                 )
             inr_eval("fixed sigma_t (tuned@MID)", "ff", sx, t["sigma_t"])
+            mid_k = physics("MID_37N", kappa=k0)
+            inr_eval("fixed sigma_t (rule value @MID)", "ff", sx, mid_k["sigma_t"])
             inr_eval("sigma_t dispersion only", "ff", sx, ph["sigma_t_dispersion_only"])
             inr_eval("power-law spectrum", "pl", sx, st)
             inr_eval("+ Laplacian loss", "ff", sx, st, lap=0.05)
@@ -398,6 +448,17 @@ def main():
                 ph2["sigma_t"],
                 extra={"physics_lacasce": ph2},
             )
+        elif a.stage == "kappa_sens":
+            for m, form in (("pgff", PRIMARY), ("pgff_alt", ALT)):
+                for k in a.sens_kappa:
+                    pk = physics(region, kappa=k, form=form)
+                    inr_eval(
+                        m,
+                        "ff",
+                        pk["sigma_x"],
+                        pk["sigma_t"],
+                        extra={"kappa": k, "form": form, "physics_kappa": pk},
+                    )
         elif a.stage == "counterfactual":
             for other in REGIONS:
                 if other == region:

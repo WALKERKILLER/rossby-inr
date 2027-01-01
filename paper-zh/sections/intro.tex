@@ -1,34 +1,26 @@
 \section{引言}
 \label{sec:intro}
 
-卫星高度计沿相距数十至数百公里的狭窄星下点轨迹采样海表面高度（SSH），Argo 浮标和glider则补充零散的点观测。
-由这些数据生成连续场是一个插值问题，其难度由两个长度尺度决定：海洋信号的尺度与观测的间隔。
-DUACS 等业务化产品用最优插值（OI）和人工设计的协方差求解这一问题 \cite{bretherton1976technique,letraon1998improved}，其有效分辨率从高纬约 100\,km 到赤道附近约 800\,km 不等 \cite{ballarotta2019resolutions}。
+卫星高度计沿相距数十至数百千米的狭窄地面轨迹采样海表面高度（SSH），Argo 浮标和 glider 再补充一些离散的点观测。
+由这些数据生成连续的场是一个插值问题，其难度由两个长度尺度决定：海洋信号的尺度与观测的间距。
+DUACS 等业务化产品用最优插值（OI）和人工设计的协方差解决这一问题 \cite{bretherton1976technique,letraon1998improved}，其有效分辨率从高纬约 100\,km 到赤道附近约 800\,km \cite{ballarotta2019resolutions}。
 
-隐式神经表示（INR），即坐标网络 $f_\theta(x,y,t)\mapsto\eta$，近来被提出作为可扩展、无需网格的替代方案 \cite{johnson2022neural,li2026continuous}。
-其行为受频谱偏置（spectral bias）支配 \cite{rahaman2019spectral}：普通多层感知机（MLP）先学习低频，而傅里叶特征编码 $\gamma(\mathbf v)=[\cos 2\pi\mathbf B\mathbf v,\sin 2\pi\mathbf B\mathbf v]$（$\mathbf B\sim\mathcal N(0,\sigma^2)$）把网络神经正切核（NTK）的带宽移到尺度 $\sigma$ \cite{tancik2020fourier}。
-因此，选择 $\sigma$ 就是选择重构场允许包含哪些空间尺度：$\sigma$ 过小会抹平锋面和涡旋，过大则让网络在轨迹间隙中虚构小尺度结构。
-目前的做法是逐区域网格搜索 $\sigma$（或 SIREN 的频率 $\omega_0$ \cite{sitzmann2020siren}），PINN 文献也指出，选择尺度“需要关于解的频率分布的先验知识” \cite{wang2021eigenvector}。
+隐式神经表示（INR），即坐标网络 $f_\theta(x,y,t)\mapsto\eta$，近来被提出作为一种可扩展、无需网格的替代方法 \cite{johnson2022neural,li2026continuous}。
+其行为受谱偏置影响 \cite{rahaman2019spectral}：普通多层感知机（MLP）先学习低频，而傅里叶特征编码 $\gamma(\mathbf v)=[\cos 2\pi\mathbf B\mathbf v,\sin 2\pi\mathbf B\mathbf v]$（$\mathbf B\sim\mathcal N(0,\sigma^2)$）把网络容易拟合的频率移向尺度 $\sigma$ \cite{tancik2020fourier}。
+带宽 $\sigma$ 太小会抹平锋面和涡旋，太大则会让网络在轨迹间隙中编造结构。
+目前的做法是逐海区网格搜索 $\sigma$（或 SIREN 的频率 $\omega_0$ \cite{sitzmann2020siren}），物理信息网络的文献也指出，选择它“需要关于解的频率分布的先验知识” \cite{wang2021eigenvector}。
 
-对海洋而言，最直接的先验来自物理。
-中尺度涡由斜压不稳定在第一斜压变形半径 $R_d$ 附近产生，$R_d$ 从热带的 100\,km 以上减小到高纬的约 10\,km，且已有全球格点图集 \cite{chelton1998rossby,lacasce2020surface}。
-因此，在任何实验之前，我们写下了物理优先的假设
-\begin{align}
-  \sigma_x&=\min\!\left(\frac{\alpha}{R_d},\ \frac{\beta}{\Delta_{obs}}\right),\label{eq:rule}\\
-  \sigma_t&=\min\!\left(\sigma_x\sqrt{U_{rms}^2+c_R^2},\ \frac{\beta}{\Delta t_{obs}}\right),\nonumber
-\end{align}
-即只要观测足够密、能够分辨 $R_d$，带宽就由 $R_d$ 决定，只有在无法分辨时才由空间和时间观测间隔 $\Delta_{obs}$ 与 $\Delta t_{obs}$ 接管；$U_{rms}$ 为由沿轨坡度估计的地转流速，$c_R=\beta_{cor}R_d^2$ 为涡旋随之漂移的长罗斯贝波速 \cite{chelton2011global}。
-常数 $\alpha,\beta$ 在理想化准地转（QG）湍流上拟合一次后即冻结；只有时间上限是在研究过程中加入的（第~\ref{sec:inputs}~节）。
-检验这一假设的方法刻意保持最简：一个标准的傅里叶特征网络，其带宽由这样的规则计算而非搜索得到，其余一概不变。
+对海洋而言，一个显然的先验来自物理。
+中尺度涡旋由第一斜压变形半径 $R_d$ 附近的斜压不稳定产生；$R_d$ 从热带的 100\,km 以上降到高纬约 10\,km，并有全球图集可查 \cite{chelton1998rossby,lacasce2020surface}。
+在任何实验之前，我们写下了一条物理优先的规则：在观测能分辨 $R_d$ 的地方由 $R_d$ 决定带宽，在不能分辨的地方由观测间距接管（\emph{min 包络}，式~\ref{eq:rule}）；在最初几轮扫描之后，我们又加入了让两个长度同时起作用的单常数备选（\emph{几何平均律}，式~\ref{eq:geo}）。
+两条规则都只用看到真值之前已知的量计算带宽；我们在一个标准的傅里叶特征网络中检验它们，其余部分保持不变。
 
-本文只问一个问题：\textbf{最优带宽由什么决定？}并用受控实验回答它。
-答案以一种有启发性的方式偏离了物理优先的假设：
+我们回答项目计划中确定的四个问题：（RQ1）最优带宽是否服从关于 $R_d$ 的标度律；（RQ2）当 $R_d$ 无法分辨时，观测间距是否接管；（RQ3）在理想湍流上确定的规则能否迁移到真实海洋和社区基准；（RQ4）由验证器支撑的人–智能体闭环能否设计出优于简单启发式的 glider 采样。
+答案部分是否定的，本文如实报告：
 \begin{itemize}
-  \item \textbf{联合标度。}在 QG 湍流中，最优值同时依赖两个长度，$\sigma^\star=C/\sqrt{R_d\Delta_{obs}}$。一个在不同 $R_d$ 间仅变化 \nCvC\% 的常数即可预测held-out 流场族的最优值，中位regret为 \nRegSGeo\%，与自由的三参数幂律（\nRegSFree\%）相当，远低于式~(\ref{eq:rule}) 的包络（\nRegSMin\%）和仅用 $R_d$ 的规律（\nRegSRdOnly\%）（第~\ref{sec:res-qg}~节）。
-  \item \textbf{时空制图中的迁移。}对nadir 测高而言，起约束作用的尺度是重访间隔。只在真实再分析资料的一个海区标定单一常数的规则，在两个从未见过的海区与借助各海区自身真值调参的同一网络持平，而从标定海区迁移过来的带宽误差最多高 \nExLowFF\%、分辨率最多粗 \nExLxHighFF\%（第~\ref{sec:res-transfer}~节）。替换由重访间隔决定的时间带宽会使有效分辨率最多变差 \unsigned{\nAbLxFixedStHigh}\%，交换 $R_d$ 最多只变差 \unsigned{\nAbLxSwapLowHigh}\%（第~\ref{sec:res-ablation}~节）。常数需要针对每个观测系统标定一次（快照上的常数对 10 天重访偏大），但不必针对每个海区标定。
-  \item \textbf{机理。}采样无法约束的频率是拟合中的自由参数，而不是信息：网络会在空间上用沿轨迹的结构、在时间上用过境之间的振荡去填充它（第~\ref{sec:res-ablation}~节）。
+  \item \emph{QG 快照（RQ1、RQ2）。}最优值同时依赖 $R_d$ 和观测间距，两者之间的过渡是渐变的。在用于选择规则形式的族上，几何平均律避免了 min 包络的大幅偏离（中位 regret \nRegSGeo\% 对 \nRegSMin\%），但共用种子的直接拟合并没有统一的胜者（\nQgPairN{} 次比较中 geo 胜 \nQgPairGeoWins{} 次）（第~\ref{sec:res-qg}~节）。
+  \item \emph{再分析的时空重构（RQ3）。}不标定时，两条规则选出的带宽都大了约四到八倍，在每个海区都是最差的方法。在一个海区标定一个因子后，两条规则都与按各海区自身真值调参的网络相差几个百分点以内；但在标定海区调得的带宽原样迁移也同样好。规则中的任何要素，包括重访上限和 $R_d$，都不会使误差变化超过几个百分点，而 SIREN 优于所有傅里叶特征变体（第~\ref{sec:res-transfer}~节和第~\ref{sec:res-ablation}~节）。
+  \item \emph{基准（RQ3）。}在 2020a SSH 制图数据挑战赛上，标定后的几何平均律得分与调参后的傅里叶特征网络接近，标定后的 min 包络在时间上过于平滑；我们的所有重构场都达不到榜单上业务化产品和学习型方法的分辨率（第~\ref{sec:res-natl60}~节）。
+  \item \emph{glider 采样（RQ4）。}在运动学一致的前提下，沿重构 SSH 梯度规划的策略几乎在每次测试部署中都优于随机路径，但优势只有盲区误差的几个百分点，远低于 15\% 的目标；智能体和书面人类先验都没有改进简单的梯度启发式（第~\ref{sec:res-glider}~节）。
 \end{itemize}
-另外两项结果为这一规则提供了参照。
-在 2020a SSH Mapping Data Challenge上，按此设定带宽的普通傅里叶特征网络在 RMSE 得分上接近业务化的 DUACS 产品，但可分辨尺度不及（第~\ref{sec:res-natl60}~节）。
-而当基于大语言模型的编程智能体在确定性验证器和书面物理先验的引导下设计glider采样时，它提高了开发得分，却在held-out episode上未能优于随机路径（第~\ref{sec:res-glider}~节）。
-四个预注册的研究问题与上述结果对应：RQ1，$\sigma^\star$ 是否遵循关于 $R_d$ 的标度律；RQ2，当 $R_d$ 无法分辨时采样尺度是否接管；RQ3，冻结的规则能否迁移到真实海洋和社区基准；RQ4，验证器驱动的人–智能体闭环能否设计出优于简单启发式方法的采样方案。
+第~\ref{sec:methods}~节介绍规则、验证器和实验，第~\ref{sec:agent}~节介绍人–智能体闭环，附录~\ref{app:protocol} 说明第一版之后发现并已在全部结果中修正的四处协议错误。

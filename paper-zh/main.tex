@@ -47,8 +47,8 @@
 
 \setlength\titlebox{5.5cm}
 
-\title{变形半径与观测采样共同决定\\海表面高度隐式神经表示的带宽}
-\englishtitle{Deformation radius and observation sampling jointly set the bandwidth of implicit neural representations for sea surface height mapping}
+\title{稀疏海表面高度重构中的带宽选择：\\从 QG 快照到模拟测高轨迹}
+\englishtitle{Choosing Fourier-feature bandwidths for sparse SSH mapping: from QG snapshots to simulated altimetry}
 
 \author{刘思乐 \quad 王麒森 \quad 王伟宏 \quad 吴关赫 \quad 杨沛锟 \quad 姚懿恺 \quad 张楚颜}
 \englishauthor{Sile Liu \quad Qisen Wang \quad Weihong Wang \quad Guanhe Wu \\ Peikun Yang \quad Yikai Yao \quad Chuyan Zhang}
@@ -60,30 +60,30 @@
 \maketitle
 \begin{abstract}
 傅里叶特征隐式神经表示（INR）的带宽 $\sigma$ 决定了海表面高度（SSH）重构场能包含哪些尺度，目前通常逐区域调参。
-一个自然的物理先验是：$\sigma$ 与第一斜压变形半径 $R_d$ 成反比。
-我们用受控实验检验这一先验，发现观测采样的作用至少与之同等重要。
-在两层准地转模式（$R_d=10$--40\,km，\nNcasesL{} 个采样案例）中，最优值满足 $\sigma^\star=C/\sqrt{R_d\Delta_{obs}}$，其中 $\Delta_{obs}$ 为观测间隔；常数在不同 $R_d$ 间仅变化 \nCvC\%，该规律对 held-out 流场族最优值的中位 regret 为 \nRegSGeo\%，而物理优先的包络为 \nRegSMin\%，仅用 $R_d$ 为 \nRegSRdOnly\%。
-在用 nadir 测高对真实再分析资料做时空制图时，起约束作用的尺度变为重访间隔。
-只在一个海区标定一个常数后，该规则在另外两个海区与借助各海区自身真值调参的同一网络持平（NRMSE 相差约 1\%），而从标定海区迁移过来的带宽误差最多高 \nExLowFF\%、有效分辨率最多粗 \nExLxHighFF\%。
-不过，该常数需要针对每个观测系统标定一次。
-受控拟合表明，这一效应来自采样无法约束的频率：网络会用沿轨迹的结构和过境之间的振荡去填充它们。
-在 2020a SSH Mapping Data Challenge 上，标定后的规则在 RMSE 得分上接近业务化产品 DUACS（$\mu=\nNatMuPga$，DUACS 为 0.92），但分辨率不及。
-在确定性验证器下设计 glider 采样的基于大语言模型的编程智能体对开发 episode 过拟合，在 held-out episode 上未能优于随机路径。
+我们检验两条只用看到真值之前已知的量计算带宽的规则：项目计划中写下的 min 包络 $\sigma_x=\kappa\min(\alpha/R_d,\beta/\Delta_{obs})$，以及几何平均律 $\sigma_x=\kappa C/\sqrt{R_d\Delta_{obs}}$，其中 $R_d$ 为变形半径，$\Delta_{obs}$ 为观测间距；$\kappa=1$ 保留在准地转（QG）湍流上拟合的常数，标定的 $\kappa$ 则在一个海区选定。
+在单帧 QG 快照中，最优值同时依赖两个长度。
+在用于选择规则形式的流场族上，几何平均律的中位相对误差增量（regret）为 \nRegSGeo\%，包络为 \nRegSMin\%；但共用种子的直接拟合没有统一的胜者（\nQgPairN{} 次比较中 geo 胜 \nQgPairGeoWins{} 次）。
+在由模拟 nadir 星座对 HYCOM 再分析做时空重构时，两条规则不经标定都会失败，带宽大了约四到八倍。
+在一个海区标定 $\kappa$ 后，两条规则在另外两个海区与本海区网格搜索参考的差距都在 \unsigned{\nExHighPgk}\% 以内，但在标定海区调得的带宽原样迁移也同样好。
+在某个上限以下误差几乎不随带宽变化，$R_d$ 和重访间隔只使误差变化几个百分点，而 SIREN 优于所有傅里叶特征变体。
+在 2020a SSH 制图数据挑战赛上，按我们的本地实现，标定后的几何平均律给出 $\mu(\mathrm{RMSE})=\nNatMuPga$，与调参后的傅里叶特征网络（\nNatMuFF）接近，所有重构场都达不到 DUACS 的分辨率。
+在 glider 观测系统模拟实验中，沿梯度规划的路径（包括编程智能体结合书面物理先验设计的路径）比随机路径好盲区误差的 \unsigned{\nGlRelMinHaTwoTest}--\unsigned{\nGlRelMaxAgTwoTest}\%，比 15\% 的目标低一个数量级，也不优于梯度启发式。
+内部审查发现的四处协议错误已在全文中修正。
 \keywords{隐式神经表示 \and 傅里叶特征 \and 罗斯贝变形半径 \and 海表面高度制图 \and 人–智能体闭环}
 \end{abstract}
 
 \makeenglishtitle
 \begin{englishabstract}
 The bandwidth $\sigma$ of a Fourier-feature implicit neural representation (INR) determines which scales a sea surface height (SSH) map can contain, and it is usually tuned region by region.
-A natural physical prior is that $\sigma$ scales with the inverse of the first-baroclinic deformation radius $R_d$.
-We test this prior in controlled experiments and find that the observation sampling matters at least as much.
-In a two-layer quasi-geostrophic model ($R_d=10$--40\,km, \nNcasesL{} sampling cases) the optimum follows $\sigma^\star=C/\sqrt{R_d\Delta_{obs}}$, where $\Delta_{obs}$ is the observation spacing; the constant varies by \nCvC\% across $R_d$, and the law predicts the optima of a held-out flow family with a median regret of \nRegSGeo\%, against \nRegSMin\% for a physics-first envelope and \nRegSRdOnly\% for $R_d$ alone.
-In space--time mapping of a realistic reanalysis with nadir altimetry, the revisit interval becomes the binding scale.
-With one constant calibrated in one region, the rule matches the same network tuned on each region's own truth in two other regions (NRMSE within about 1\%), whereas a bandwidth transferred from the calibration region is up to \nExLowFF\% worse and \nExLxHighFF\% coarser in effective resolution.
-The constant must, however, be calibrated once for each observing system.
-Controlled fits attribute the effect to frequencies that the sampling cannot constrain, which the network fills with track-aligned structure and with oscillations between overpasses.
-On the 2020a SSH-mapping data challenge the calibrated rule approaches the operational DUACS product in RMSE score ($\mu=\nNatMuPga$ against 0.92) but not in resolution.
-A coding agent driven by a large language model that designed glider sampling under a deterministic verifier over-fitted its development episodes and did not beat random paths on held-out ones.
+We test two rules that compute it from quantities known before any truth is seen: a min envelope, $\sigma_x=\kappa\min(\alpha/R_d,\beta/\Delta_{obs})$, written in the project plan, and a geometric-mean law, $\sigma_x=\kappa C/\sqrt{R_d\Delta_{obs}}$, where $R_d$ is the deformation radius and $\Delta_{obs}$ the observation spacing; $\kappa=1$ keeps constants fitted on quasi-geostrophic (QG) turbulence, and a calibrated $\kappa$ is selected in one region.
+In single QG snapshots the optimum depends on both lengths.
+On the family used to choose the form, the geometric-mean law has a median regret of \nRegSGeo\% against \nRegSMin\% for the envelope, but direct fits with shared seeds show no uniform winner (\nQgPairGeoWins{} of \nQgPairN{} comparisons).
+In space--time mapping of a HYCOM reanalysis from a simulated nadir constellation, both rules fail without calibration, with bandwidths roughly four to eight times too large.
+With $\kappa$ calibrated in one box, both come within \unsigned{\nExHighPgk}\% of a region-specific grid-search reference in the two other boxes, but a bandwidth tuned in the calibration box and transferred unchanged does as well.
+The error hardly depends on the bandwidth below an upper bound, $R_d$ and the revisit interval change it by a few per cent, and SIREN beats every Fourier-feature variant.
+On the 2020a SSH-mapping data challenge, in our local implementation, the calibrated geometric-mean law gives $\mu(\mathrm{RMSE})=\nNatMuPga$, close to the tuned Fourier-feature network (\nNatMuFF), and no map reaches the resolution of DUACS.
+In a glider OSSE, gradient-guided paths, including those designed by a coding agent with written physical priors, beat random paths by \unsigned{\nGlRelMinHaTwoTest}--\unsigned{\nGlRelMaxAgTwoTest}\% of the blind-zone error, an order of magnitude below the 15\% target and no better than a gradient heuristic.
+Four protocol errors found in an internal review are corrected throughout.
 \englishkeywords{implicit neural representation \and Fourier features \and Rossby deformation radius \and sea surface height mapping \and human--agent loop}
 \end{englishabstract}
 

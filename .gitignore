@@ -30,3 +30,5 @@ logs/run/
 figures/drawio/_preview*
 results/runs_glider/
 results/*.npy
+# Local-only approved evidence. Sanitized iteration receipts remain Git-visible.
+/deliveries/

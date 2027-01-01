@@ -1,62 +1,79 @@
 \section{方法}
 \label{sec:methods}
 
-\begin{figure}[!htbp]
-  \centering
-  \includegraphics[width=\textwidth]{drawio/method-zh.pdf}
-  \caption{方法总览，所有缩略图均取自本研究的数据。(a) 阶段~1：在不同 $R_d$ 与采样条件的两层 QG 湍流上扫描带宽、定位最优带宽 $\sigma^\ast$ 并拟合标度律，在held-out  QG 流场族选定其形式后冻结常数。(b) 接触任何真值之前即可获得的输入：图集给出的变形半径（红框为 HYCOM 测试海区）、高度计轨迹的观测间隔与重访间隔，以及由沿轨 SSH 坡度估计的涡旋速度。(c) 这些输入决定傅里叶特征 INR 的高斯频率密度 $p(\mathbf B)$ 在空间和时间上的宽度（式~\ref{eq:rule}）；流速与涡度由自动微分得到。(d) 确定性验证器为每张重构场打分；其 JSON 输出驱动一个闭环：书面物理先验与编程智能体（本文使用 Claude Code，任何编程智能体都可担任这一角色）在固定预算下设计glider路径，随后把新样本并入观测并重新评分。}
-  \label{fig:method}
-\end{figure}
+研究分四个阶段（流程总览见附录图~\ref{fig:method}）：在准地转（QG）快照上扫描带宽；迁移到再分析资料的时空制图；在社区基准上评测并开展 glider 采样实验；反事实检验。
 
-图~\ref{fig:method} 概括了本研究的四个阶段。
-
-\subsection{网络与训练}
+\subsection{网络、带宽与单位}
 所有 INR 共用同一主干：$m=128$ 个频率的傅里叶特征，后接 4 层、宽 256、SiLU 激活的 MLP（约 $2\times10^5$ 个参数），用 Adam（学习率 $10^{-3}$，余弦衰减）最小化与标准化观测的均方误差。
-坐标采用物理单位（km、天）且只做中心化，因此以周/km 表示的带宽在任何区域含义相同。
-我们比较三种编码：高斯傅里叶特征（FF，$\mathbf B\sim\mathcal N(0,\mathrm{diag}(\sigma_x^2,\sigma_x^2,\sigma_t^2))$）、在 $2\sigma_x$ 处截断的幂律径向频率密度 $p(k)\propto k^{-3}$，以及第一层输入尺度起 $\sigma$ 作用的 SIREN。
-多个独立网络（不同 $\sigma$ 或随机种子）在一次批处理中同时训练，使带宽扫描的代价很低。
-PG-FF（物理引导的 FF）就是同一个 FF 网络，只是带宽由式~(\ref{eq:rule}) 计算而非搜索得到，其余完全相同。
+坐标采用物理单位（km、天），只做中心化。
+高斯傅里叶特征（FF）抽取 $\mathbf B\sim\mathcal N(0,\mathrm{diag}(\sigma_x^2,\sigma_x^2,\sigma_t^2))$ 并编码为 $\gamma(\mathbf v)=[\cos2\pi\mathbf B\mathbf v,\sin2\pi\mathbf B\mathbf v]$，因此 $\sigma_x$（cycles\,km$^{-1}$）与 $\sigma_t$（cycles\,day$^{-1}$）是频率密度的标准差。
+带宽因而不是可分辨波长：高斯特征的期望核按 $\exp(-2\pi^2\sigma^2r^2)$ 衰减，没有硬截止；$1/\sigma$ 只是量级意义上的长度；下文定义的有效分辨率 $\lambda_x$ 是重构场的性质，而不是编码的性质。
+我们还使用在 $2\sigma_x$ 处截断的幂律径向密度 $p(k)\propto k^{-3}$，以及 SIREN \cite{sitzmann2020siren}；后者第一层的输入尺度经归一化后起 $\sigma$ 的作用（附录~\ref{app:impl}）。
+多个独立网络（不同 $\sigma$ 或随机种子）作为一个批处理集成同时训练。
 
-\subsection{带宽规则的物理输入}
+\subsection{两条带宽规则}
 \label{sec:inputs}
-$R_d$ 取 \newcite{chelton1998rossby} 第一斜压图集在区域内的中位数；\newcite{lacasce2020surface} 的表层模态半径用于消融实验。
-观测间隔为 $\Delta_{obs}=2\,\overline{d}$，其中 $\overline d$ 是格点到 $\pm5$ 天窗口内最近观测的平均距离；对于间距为 $S$ 的平行轨迹，这相当于一个类奈奎斯特间隔。
-$U_{rms}=\sqrt2\,\mathrm{rms}(g f^{-1}\Delta\eta/\Delta s)$ 由同一天内相距 20--40\,km 的沿轨点对计算，$c_R=\beta_{cor}R_d^2$。
-时间规则是一个频散关系：波数为 $k$、以速度 $U$ 平流或以 $c_R$ 传播的结构，其去相关频率为 $\omega\approx k\sqrt{U^2+c_R^2}$（Taylor 冻结场假设 \cite{taylor1938spectrum}）。
-与空间对称，时间带宽受重访间隔 $\Delta t_{obs}$ 限制；$\Delta t_{obs}$ 定义为（格点，日期）对到 $\Delta_{obs}/2$ 范围内最近观测的平均时间的两倍，并沿用同一个 $\beta$，不引入新常数。
-这一上限不在书面计划中，是在仅含频散项的规则于 37$^\circ$N 调参海区失败后加入的，决策记录中有相应条目。
-上述各量均不使用真值。
+两条规则都只用接触真值之前即可得到的量计算 $(\sigma_x,\sigma_t)$。
+在任何实验之前写入项目计划的 \textbf{min 包络}为
+\begin{align}
+  \sigma_x&=\kappa\min\!\left(\frac{\alpha}{R_d},\ \frac{\beta}{\Delta_{obs}}\right), &
+  \sigma_t&=\min\!\left(\sigma_xU_{\rm eff},\ \frac{\kappa\beta}{\Delta t_{obs}}\right),\label{eq:rule}
+\end{align}
+在首批 QG 扫描之后提出的\textbf{几何平均律}（第~\ref{sec:res-qg}~节）为
+\begin{align}
+  \sigma_x&=\frac{\kappa C}{\sqrt{R_d\,\Delta_{obs}}}, &
+  \sigma_t&=\frac{\kappa C}{\sqrt{(R_d/U_{\rm eff})\,\Delta t_{obs}}}.\label{eq:geo}
+\end{align}
+下文分别简称 min 与 geo。
+常数 $\alpha,\beta$ 与 $C$ 只在 QG 的 L 族上拟合一次后冻结；$\kappa=1$ 即原样使用这些常数（PG-FF 与 PG-FF-geo），PG-FF-$\kappa$ 与 PG-FF-geo-$\kappa$ 则把各自规则的全部常数乘以在一个 HYCOM 海区选定的同一标量（第~\ref{sec:phase2}~节）。
+geo 的时间形式是一个类比：把 $R_d$ 换成平流时间 $R_d/U_{\rm eff}$ 得到，从未经过拟合，因为 QG 扫描只涉及空间。
+式~(\ref{eq:rule}) 中 $\sigma_t$ 的重访上限不在计划中：计划只有频散项 $\sigma_xU_{\rm eff}$，该规则在 37$^\circ$N 调参海区失败后才加入上限（见决策记录）。
+上限一旦生效，$U_{\rm eff}$ 便不再影响 $\sigma_t$。
+
+\paragraph{输入量。}
+$R_d$ 取 \newcite{chelton1998rossby} 第一斜压图集在区域内的中位数；\newcite{lacasce2020surface} 的表层模态半径用于消融。
+观测间距 $\Delta_{obs}=2\overline d$，$\overline d$ 为格点到 $\pm5$ 天内最近观测的平均距离（每四个评分帧取一帧平均）；对于间距为 $S$ 的平行轨迹，$\overline d=S/4$，$\Delta_{obs}=S/2$。
+重访间隔 $\Delta t_{obs}$ 为（格点，时刻）对到 $\Delta_{obs}/2$ 范围内最近观测的平均时间的两倍，范围内没有观测的格点--时刻对不计入；它不是卫星的重复周期。
+$U_{\rm eff}=\sqrt{U_{rms}^2+c_R^2}$，其中 $U_{rms}=\sqrt2\,\mathrm{rms}(gf^{-1}\Delta\eta/\Delta s)$ 由同一天内相距 20--40\,km 的观测点对计算（大多为同一轨迹上的相邻点，但并未限定同一轨迹），$c_R=\beta_{cor}R_d^2$ 为长罗斯贝波速 \cite{chelton2011global}；频散项基于 Taylor 冻结场近似 \cite{taylor1938spectrum}。
+上述各量均不使用真值；在 glider 实验中它们只使用部署前的观测（第~\ref{sec:agent}~节）。
 
 \subsection{确定性验证器}
-所有重构均由同一函数评分，并返回一个 JSON 结果包：归一化 RMSE（NRMSE，即 RMSE 除以真值标准差）；有效分辨率 $\lambda_x$，即各向同性谱的 noise-to-signal ratio（NSR） $\mathrm{PSD}(\hat\eta-\eta)/\mathrm{PSD}(\eta)$ 达到 0.5 时的波长 \cite{ballarotta2019resolutions}；相对涡度 $\zeta=gf^{-1}\nabla^2\eta$ 的相关系数；观测奈奎斯特波数以上的功率超出（“高波数 overshoot”，dB）；远离与靠近观测处的 RMSE 之比（盲区比）；以及按 Okubo--Weiss 分区（$W=s_n^2+s_s^2-\zeta^2$ \cite{okubo1970horizontal,weiss1991dynamics}）标注的三个最大误差斑块。
-在 NATL60 基准上，我们还按 Data Challenge 的定义计算 $\mu$(RMSE)$=1-\mathrm{RMSE}/\mathrm{RMS}$，以及由 $(t,\mathrm{lon})$ 谱得到的可分辨尺度 $\lambda_x$（度）和 $\lambda_t$（天）\cite{datachallenge2020a}。
+所有重构由同一函数评分并返回 JSON 结果包：归一化 RMSE（NRMSE，RMSE 除以真值标准差，越低越好）；有效分辨率 $\lambda_x$，即各向同性谱的噪信比 $\mathrm{PSD}(\hat\eta-\eta)/\mathrm{PSD}(\eta)$ 达到 0.5 时的波长（km，越大越粗）\cite{ballarotta2019resolutions}；$\nabla^2\eta$（正比于相对涡度）的相关系数 $\rho_\zeta$；观测奈奎斯特波数以上重构相对真值的功率超出（OS，dB；0\,dB 表示无超出，负值表示小尺度功率不足）；远离与靠近观测处的 RMSE 之比；以及按 Okubo--Weiss 分区（$W=s_n^2+s_s^2-\zeta^2$ \cite{okubo1970horizontal,weiss1991dynamics}）标注的三个最大误差斑块。
+评分场的导数用有限差分计算，两轴各用各自的格距。
+在 NATL60 基准上，我们还用自己的实现计算 $\mu$(RMSE)$=1-\mathrm{RMSE}/\mathrm{RMS}$（逐日值取平均，越高越好），以及 $(t,\mathrm{lon})$ 谱的谱得分 $1-\mathrm{PSD(err)/PSD(ref)}$ 达到 0.5 时的最小可分辨波长 $\lambda_x$（度）与 $\lambda_t$（天）\cite{datachallenge2020a}。
 
 \subsection{实验设计}
 \paragraph{阶段 1：QG 实验（RQ1、RQ2）。}
-我们在双周期 $\beta$ 平面上积分两层 QG 模式（2000\,km，$512^2$ 网格，层厚比 0.5，线性底摩擦 $5.8\times10^{-7}$\,s$^{-1}$），方程、滤波器和三阶 Adams--Bashforth 格式均与 pyqg 相同 \cite{pyqg}；我们的 PyTorch 实现再现了解析斜压增长率（误差在 3\% 以内），并在无黏极限下能量守恒到 $10^{-4}$（见单元测试）。
-四个算例把 $R_d=\{40,25,15,10\}$\,km 与纬度 $\{25,35,45,55\}^\circ$N 处的 $f_0,\beta$ 配对。
-由于斜压湍流中的涡旋尺度随临界度 $\xi=F_2\Delta U/\beta$ 增大 \cite{held1996scaling,thompson2006scaling}，我们让 $\xi$ 向极地增大（1.5、2.5、4、6；L 族），以模拟高纬涡旋宽达数个 $R_d$ 的观测事实 \cite{chelton2011global}。
-对照的 S 族（$R_d=40$ 和 15\,km）固定 $\xi=3$ 和 $r_{ek}R_d/U$，使其涡旋能量和 $L_E/R_d$ 与 L 族不同；S 族从不参与拟合。
-经过 5 年（L 族）或 3 年（S 族）的起转后，把间隔 30 天的 SSH 快照切分为独立的 $1000\times1000$\,km 窗口（$\Delta x=3.9$\,km）。
-每个窗口用随机点（0.5\%--10\%，类似 Argo，另加仅用于实验室的 25\%）或交叉轨迹（间距 25--200\,km）观测，并以一个批处理集成联合拟合 14 个 FF 网络，$\sigma\in[3\times10^{-4},0.06]$\,周/km（1000 次 Adam 迭代）。
-最优 $\sigma^\star$ 由 $\log\sigma$ 上的抛物线插值确定。
-候选定律在 L 族上拟合，并以 \textbf{regret}评价，即用预测带宽代替最优 $\sigma^\star$ 时 NRMSE 的相对超出量，分别在 L 族和held-out 的 S 族上计算。
+我们在双周期 $\beta$ 平面上积分两层 QG 模式（2000\,km，$512^2$ 网格，层厚比 0.5，线性底摩擦 $5.8\times10^{-7}$\,s$^{-1}$），方程、滤波与时间推进均与 pyqg 相同 \cite{pyqg}（附录~\ref{app:qg}）。
+L 族把 $R_d=\{40,25,15,10\}$\,km 与 $\{25,35,45,55\}^\circ$N 处的 $f_0,\beta$ 配对，并让临界度 $\xi=F_2\Delta U/\beta$ 向极地增大（1.5、2.5、4、6），以模拟高纬涡旋更宽的观测事实 \cite{held1996scaling,thompson2006scaling,chelton2011global}；因此半径、纬度与临界度同时变化，$L_E/R_d$ 只在 \nLErdMin--\nLErdMax{} 之间。
+S 族（$R_d=40$ 与 15\,km）固定 $\xi=3$ 与 $r_{ek}R_d/U$，只用于在两种规则形式之间作选择。
+每个算例取一张 SSH 快照，切成四个互不重叠的 $1000\times1000$\,km 象限（$\Delta x=3.9$\,km）；它们共享同一流场，并非相互独立的海洋。
+每个象限用随机点（0.5\%--10\%，另加仅用于实验室的 25\%）或交叉轨迹（间距 25--200\,km）观测；S 族使用 1\%、5\%、25\% 随机点和间距 25、100\,km 的轨迹。
+14 个 FF 网络（$\sigma\in[3\times10^{-4},0.06]$\,cycles\,km$^{-1}$）作为一个集成拟合（1000 次迭代），第 $k$ 个带宽的网络使用随机种子 $k$。
+最优 $\sigma^\star$ 由 $\log\sigma$ 上的抛物线插值确定；最小值落在网格端点的曲线被剔除，L 族余下 \nNcasesL{} 条曲线。
+规则以相对误差增量（regret）评价：在 $\log\sigma$ 上线性插值得到预测带宽处的 NRMSE，除以同一曲线的网格最小值再减 1。
+由于沿一条曲线随机种子与带宽同时改变，我们另取四个算例，用所有带宽共用的三个随机种子重新扫描，并用同样的种子直接拟合两条规则预测的带宽（第~\ref{sec:res-qg}~节）。
 
 \paragraph{阶段 2：跨纬度迁移（RQ3）。}
-我们从 HYCOM/NCODA 1/12$^\circ$ 全球再分析 \cite{hycom2015} 中取 2015 年 1 月 1 日至 2 月 28 日的逐日 SSH，选取三个 $1000\times1000$\,km 海区：副热带太平洋（16$^\circ$N，140$^\circ$W）、湾流延伸区（37$^\circ$N，55$^\circ$W）和冰岛海盆（54$^\circ$N，30$^\circ$W），并重插值到 8\,km 网格。
-我们按 Jason-2、Sentinel-3A 和 SARAL 的星下点轨迹几何（跨轨间距 $S_{eq}\cos\phi$，重复周期 10、27 和 35 天）模拟无噪声的三星星座。
-各基线（采用高斯时空协方差的 OI、FF、SIREN）只能在湾流海区借助真值调参，调得的参数随后直接用于另外两个海区，这也是固定配置在实践中的用法。
-PG-FF 从不接触任何真值。
-由于式~(\ref{eq:rule}) 的常数来自静态快照，我们还给出 PG-FF-$\kappa$：其全部常数乘以同一个因子 $\kappa$，该因子在湾流海区以与基线相同的真值权限选定，其他海区的物理输入保持不变。
-因此 PG-FF-$\kappa$ 只调一个标量，而每个基线调两个。
-作为任何实际系统都无法获得的上界，我们还在每个海区借助该海区自身的真值单独调参 FF（\textbf{本海区 oracle}）：先用一个随机种子在 $\sigma_x\in[2\times10^{-4},2\times10^{-3}]$\,cycles\,km$^{-1}$、$\sigma_t\in[0.001,0.03]$\,cycles\,day$^{-1}$ 的 $7\times5$ 网格上搜索，再用三个随机种子重新拟合最佳配置。
-指标在中间 40 天和三个随机种子上取平均。
+\label{sec:phase2}
+我们从 HYCOM/NCODA 1/12$^\circ$ 再分析 \cite{hycom2015} 中取 2015 年 1 月 1 日至 2 月 28 日的 SSH，选三个 $1000\times1000$\,km 海区：副热带太平洋（16$^\circ$N，140$^\circ$W）、湾流延伸区（37$^\circ$N，55$^\circ$W）和冰岛海盆（54$^\circ$N，30$^\circ$W），重插值到 8\,km 网格。
+存档的 58 帧并非等间隔（46 个 24\,h、8 个 27\,h、3 个 30\,h 步长）；每帧都放在其 UTC 时刻。
+我们按 Jason-2、Sentinel-3A 与 SARAL 的星下点轨迹几何模拟无噪声的三星星座；星座每天过境一次，采样值由相邻两帧在时间上线性插值得到，从不外推。
+评分帧为 1 月 11 日 03\,UTC 至 2 月 20 日 03\,UTC 的 40 帧。
+各基线只能在湾流海区借助真值调参，调得的参数原样用于其他海区：FF 与 SIREN 在 $9\times6$ 网格上搜索（$\sigma_x\in[2\times10^{-4},2\times10^{-2}]$\,cycles\,km$^{-1}$，对数等距；$\sigma_t\in\{0.001,0.002,0.004,0.01,0.03,0.1\}$\,cycles\,day$^{-1}$），OI 在 $L_x\in\{50,75,100,150,200,300\}$\,km $\times$ $L_t\in\{5,10,20\}$ 天上搜索，均用一个随机种子。
+同一海区还为每条规则从 $[0.05,0.8]$ 内 13 个对数等距值中选出 $\kappa$，因此标定后的规则只调一个标量，每个基线调两个。
+作为实际系统无法获得的参照，我们还在每个海区用该海区自身的真值、以相同网格与种子对 FF 调参，再用三个随机种子重拟合所选配置（\textbf{本海区网格搜索参考}）。
+它是一个近似的经验参照，而非上界：规则的结果可能略低于它。
+网络得分为三个随机种子上 40 个评分帧均值的平均；$\pm$ 为种子间标准差，描述优化噪声，而非跨海区的不确定性。
+本研究的早期版本把第 $k$ 帧当作第 $k$ 天；附录~\ref{app:protocol} 比较了两种时钟。
 
-\paragraph{阶段 3：基准与glider OSSE（RQ3、RQ4）。}
-我们使用 2020a SSH Mapping Data Challenge \cite{datachallenge2020a}：湾流区（33--43$^\circ$N，65--55$^\circ$W）的 NATL60 SSH \cite{ajayi2020spatial}，由四颗带仪器噪声的nadir 高度计采样，在 2012 年 10 月 22 日至 12 月 2 日的逐日 1/20$^\circ$ 场上评估。
-在同一数据上加入三台glider（0.3\,m\,s$^{-1}$，15 天，每 4\,km 采集一个 SSH 样本，噪声 1\,cm）。
-所有采样策略共用同一个贪心前瞻路径规划器，区别只在于输入的奖励图（第~\ref{sec:agent}~节）。
-策略在始于 2013 年 2、4、6、8 月 1 日的四个 episode上开发，并在三个held-out episode上只评估一次；held-out episode分别始于 2012 年 10 月 22 日（挑战赛评估窗口的起点）、2012 年 11 月 22 日和 2013 年 9 月 1 日。
+\paragraph{阶段 3：基准与 glider OSSE（RQ3、RQ4）。}
+我们使用 2020a SSH Mapping Data Challenge \cite{datachallenge2020a}：湾流区（33--43$^\circ$N，65--55$^\circ$W）的 NATL60 SSH \cite{ajayi2020spatial}，由四颗带噪声的 nadir 高度计采样，在 2012 年 10 月 22 日至 12 月 2 日的逐日场上评估。
+参考场为日平均场；我们把它放在当日正午，存档协议则放在 00:00（附录~\ref{app:protocol}），评估日期与沿轨观测截止时刻保持不变。
+OI 使用 12\,381 个沿轨超级观测（三点平均），网络使用全部 36\,402 个观测。
+我们的得分不是官方榜单成绩；榜单数值引自挑战赛仓库（README，提交 743d16e），只作量级比较。
+在同一数据上加入三台 glider（0.3\,m\,s$^{-1}$，15 天，每 4\,km 采集一个 SSH 样本，噪声 1\,cm）；策略、规划器与评分见第~\ref{sec:agent}~节。
+策略在始于 2013 年 2、4、6、8 月 1 日的四个开发时段上开发，在始于 2012 年 10 月 22 日、2012 年 11 月 22 日和 2013 年 9 月 1 日的三个留出测试时段上评估。
 
 \paragraph{阶段 4：反事实实验。}
-把每个 HYCOM 海区的 $R_d$ 换成其他海区的值，其余保持不变；若增益来自物理尺度，性能应按式~(\ref{eq:rule}) 预测的方向变差。
+把每个 HYCOM 海区的 $R_d$ 依次换成其他海区的值（共六种有向交换），其余输入不变；若规则确实利用了 $R_d$，性能应按其预测的方向变差。

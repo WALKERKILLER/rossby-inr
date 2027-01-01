@@ -40,6 +40,9 @@ def main():
             ds.lat.values, ds.lon.values, ssh, lat0, lon0, HALF_KM, DX_KM
         )
         grid = grid - grid.mean()
+        # physical clock: HYCOM output is not equally spaced (24, 27 and 30 h steps)
+        t = ds.time.values.astype("datetime64[s]")
+        time_days = (t - t[0]).astype(float) / 86400.0
         meta = {
             "region": name,
             "lat0": lat0,
@@ -52,12 +55,13 @@ def main():
             "ssh_std_m": float(grid.std()),
             "source": "HYCOM GOFS3.1 GLBv0.08 expt_53.X",
             "period": f"{T0}/{T1}",
+            "t0_utc": str(t[0]) + "Z",
         }
         np.savez_compressed(
             proc / f"hycom_{name}.npz",
             ssh=grid,
             x_km=xc,
-            time_days=np.arange(grid.shape[0], dtype=float),
+            time_days=time_days,
             meta=json.dumps(meta),
         )
         print(json.dumps(meta), flush=True)

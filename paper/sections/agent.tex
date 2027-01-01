@@ -3,12 +3,20 @@
 A recurring weakness of ``AI-assisted science'' claims is that the agent could be replaced by a simple procedure with no loss.
 We therefore separate three roles and compare the agent with heuristics that need no agent.
 The \emph{verifier} (above) is the only judge.
-The \emph{human} contributes physical priors that were written down before any experiment (the project plan): the deformation-radius scale law, the Okubo--Weiss partition into strain-dominated fronts ($W>0$) and eddy cores ($W<0$), the preference for regions that the satellites will not revisit, and glider kinematics.
+The \emph{human} contribution consists of physical priors written in the project plan before any experiment: the deformation-radius scale, the Okubo--Weiss partition into strain-dominated fronts ($W>0$) and eddy cores ($W<0$), the preference for regions that the satellites will not revisit, and glider kinematics; no human intervened online during the experiments.
 The \emph{agent} (Claude Code, Anthropic's agentic coding tool, in which a Claude large language model reads and edits the code base and runs commands) reads the verifier's JSON, attributes failures, and edits the reward function of the sampling policy as code, in the spirit of program search with verifiers \citep{romera2024funsearch}.
-Five strategies share the same planner, budget and kinematics and differ only in their reward map:
-random walks; maximum SSH gradient; maximum ensemble spread (uncertainty sampling); \emph{agent only}, restricted to the generic features (spread, gradient, distance to future tracks) and to the verifier's scalar score; and \emph{human+agent}, which may additionally use the Okubo--Weiss field and $R_d$.
-Both agent arms receive the same number of development rounds (three) on the four 2013 episodes; every proposal, its verifier outcome and the keep/revert decision are appended to an auditable trace (\texttt{logs/human\_agent\_trace.jsonl}).
-The held-out episodes are evaluated once, after development stops.
-Planning features (ensemble mean, spread, gradient and Okubo--Weiss parameter at deployment) come from a four-member PG-FF-$\kappa$ ensemble fitted to the nadir data before deployment.
-The value of the glider samples is scored with a deterministic OI analysis (the covariance tuned on the HYCOM 37$^\circ$N box) of the nadir and glider data, as the relative RMSE reduction over the 15-day deployment inside the ``blind zone'', i.e. where the distance to the nearest satellite observation made during the deployment exceeds twice its median.
+
+\paragraph{Strategies and kinematics}
+Five strategies share one greedy planner, budget and kinematics and differ only in the reward map it receives: random paths; maximum SSH gradient; maximum ensemble spread (uncertainty sampling); \emph{agent only}, restricted to generic features (spread, gradient, distance to future tracks) and the verifier's scalar score; and \emph{human+agent}, which may additionally use the Okubo--Weiss field and $R_d$.
+Every glider takes 8\,km steps and may turn by at most $45^\circ$ per step; at each step all strategies choose from the same set of headings (24 at the first step, then nine within $\pm45^\circ$), restricted to headings that keep the glider at least 20\,km inside the domain for a four-step look-ahead.
+The random strategy draws uniformly from this feasible set; the others pick the heading with the largest mean reward along a 60\,km ray.
+Previously visited reward is suppressed by a Gaussian of a policy-specific scale ($3R_d$, $2\pi R_d$ and $2R_d$ in human+agent rounds v0, v1 and v2), a soft preference rather than a hard minimum spacing.
+Path randomness and measurement noise use separate random streams.
+
+\paragraph{Development and test}
+Both agent arms received three development rounds on the four 2013 episodes, and every proposal, its verifier outcome and the keep/revert decision are appended to a trace (\texttt{logs/human\_agent\_trace.jsonl}).
+After development stopped, the final versions were frozen and, before any test run, the test split was widened from one to three episodes for statistical power; the project plan did not fix the test dates, and the trace contains no test result before that decision.
+Planning features (ensemble mean, spread, gradient and Okubo--Weiss parameter, with the grid spacing of each axis) come from a four-member PG-FF-$\kappa$ ensemble fitted to the nadir data made before deployment; the bandwidth inputs also use only those data, whereas the future ground tracks, known from the orbits, may enter the reward.
+The value of the glider samples is scored retrospectively by a deterministic OI analysis of the nadir and glider data (covariance tuned on the HYCOM 37$^\circ$N box) as the relative RMSE reduction over the 15-day deployment inside the ``blind zone'', where the distance to the nearest satellite observation made during the deployment exceeds twice its median.
 We switched from an INR to an OI score before any development round, because a pilot showed that the training noise of the network (about $\pm2\%$) was as large as the value of the glider samples.
+The plan's target is a 15\% lower blind-zone RMSE than random sampling; we report each strategy relative to the mean of ten random deployments in the same episode, $100(g-r)/(100-r)$, where $g$ and $r$ are the reductions relative to the satellite-only analysis.

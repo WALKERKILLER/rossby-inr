@@ -1,4 +1,35 @@
 \appendix
+\section{方法总览}
+\label{app:overview}
+\begin{figure}[!htbp]
+  \centering
+  \includegraphics[width=\textwidth]{drawio/method-zh.pdf}
+  \caption{工作流程总览，所有缩略图均取自本研究的数据。(a) 阶段~1：在不同 $R_d$ 与采样条件的 QG 快照上扫描带宽、定位最优带宽 $\sigma^\ast$；min 包络与几何平均律在 L 族上拟合，由 S 族选择形式。(b) 接触任何真值之前即可获得的输入：图集给出的变形半径（红框为 HYCOM 测试海区）、高度计轨迹的观测间距与重访间隔，以及由沿轨 SSH 坡度估计的涡旋速度。(c) 这些输入决定傅里叶特征 INR 高斯频率密度 $p(\mathbf B)$ 的空间与时间宽度（式~\ref{eq:rule}--\ref{eq:geo}）；评分场的导数用有限差分计算。(d) 确定性验证器为每张重构场打分；其 JSON 输出驱动一个闭环：书面物理先验与编程智能体（本文为 Claude Code）在固定预算下设计 glider 路径，随后把新样本并入观测并重新评分。本图全部文字已转为矢量轮廓。}
+  \label{fig:method}
+\end{figure}
+
+\section{QG 实验中的候选定律}
+\label{app:laws}
+\begin{table}[!htbp]
+  \caption{在 L 族 \nNcasesL{} 个最优值上拟合的候选带宽定律：拟合的对数误差（$\ln\hat\sigma-\ln\sigma^\star$ 的均方根），以及在 L 族与 S 族（40 条曲线）上的 regret（中位数与 90\% 分位数，\%）。regret 为在 $\log\sigma$ 上插值得到的预测带宽处 NRMSE 相对各曲线网格最小值的增量。}
+  \label{tab:laws}
+  \centering\small
+  \begin{tabular}{lccccc}
+    \tophline
+    定律 & 对数误差 & L 中位数 & L P90 & S 中位数 & S P90 \\
+    \middlehline
+    $\alpha/R_d$ & \nRmsRdOnly & \nRegRdOnly & \nRegPRdOnly & \nRegSRdOnly & \nRegSPRdOnly \\
+    $\beta/\Delta_{obs}$ & \nRmsDobsOnly & \nRegDobsOnly & \nRegPDobsOnly & \nRegSDobsOnly & \nRegSPDobsOnly \\
+    $\min(\alpha/R_d,\beta/\Delta_{obs})$（min） & \nRmsMin & \nRegMin & \nRegPMin & \nRegSMin & \nRegSPMin \\
+    $C/\sqrt{R_d\Delta_{obs}}$（geo） & \nRmsGeo & \nRegGeo & \nRegPGeo & \nRegSGeo & \nRegSPGeo \\
+    $C'/\sqrt{L_E\Delta_{obs}}$ & \nRmsGeoLE & \nRegGeoLE & \nRegPGeoLE & \nRegSGeoLE & \nRegSPGeoLE \\
+    $cR_d^{a}\Delta_{obs}^{b}$（自由） & \nRmsFree & \nRegFree & \nRegPFree & \nRegSFree & \nRegSPFree \\
+    \bottomhline
+  \end{tabular}
+\end{table}
+表~\ref{tab:laws} 列出全部候选定律。
+几何平均律的 $L_E$ 版本需要真实流场的涡旋尺度，只是诊断量，而不是可部署的规则。
+
 \section{两层 QG 求解器及其验证}
 \label{app:qg}
 模式积分方程
@@ -16,7 +47,8 @@ SSH 由 $\eta=f_0\psi_1/g$ 诊断得到。
 随机点掩膜按固定比例无放回地抽取格点。
 轨迹掩膜由两组倾角为 $\pm60^\circ$、带随机偏移的平行线构成；格点中心与某条线的距离不超过半个格距即视为被观测。
 HYCOM 星座对每颗卫星使用完整重复网格的跨轨间距 $S_{eq}\cos\phi_0$（Jason-2：315\,km，10 天；Sentinel-3A：104\,km，27 天；SARAL：80\,km，35 天），升轨和降轨相对正北的航向角为 $\arcsin(|\cos i|/\cos\phi_0)$，第 $j$ 条轨迹在日期与 $j s+\varphi$ 模重复周期同余时被访问，子周期偏移 $s=3,7,11$。
-glider使用第~\ref{sec:agent}~节的共享规划器：步长 8\,km，转向限制在 $\pm45^\circ$ 以内，前瞻射线长 60\,km，已访问区域的奖励在由策略设定的半径内被抑制，并与区域边界保持 20\,km 的距离。
+glider 使用第~\ref{sec:agent}~节的共享规划器：步长 8\,km，每步转向不超过 $45^\circ$，航向从同一个带四步前瞻的可行集合中选取，奖励射线长 60\,km，已访问区域的奖励按策略设定的尺度作高斯抑制，并与区域边界保持 20\,km 的距离。
+HYCOM 星座每天过境一次，过境时刻为自首帧起的整数 UTC 日，SSH 在相邻两帧之间按时间线性插值。
 
 \section{实现细节}
 \label{app:impl}
@@ -24,3 +56,98 @@ glider使用第~\ref{sec:agent}~节的共享规划器：步长 8\,km，转向限
 傅里叶相位 $2\pi\mathbf B\mathbf v$ 可达 $O(10^2)$\,rad，因此始终以 float32 计算，半精度会把它量化到约 0.25\,rad。
 SIREN 使用 $\omega_0=30$、\newcite{sitzmann2020siren} 的初始化、学习率为 $10^{-4}$ 的 Adam，以及使第一层频率标准差等于 $\sigma$ 的输入缩放，从而其带宽可与傅里叶特征直接比较。
 OI 使用可分离的高斯协方差，相对噪声方差为 $10^{-2}$（阶段~2）或 $5\times10^{-2}$（含噪声的 NATL60 数据）。
+
+\section{协议修正}
+\label{app:protocol}
+对本研究第一版的内部审查发现了实验协议中的四处错误。
+正文的全部结果均采用修正后的协议；存档结果仍保留在仓库中，下文给出两者的对比。
+
+\paragraph{HYCOM 时标。}
+存档流程把第 $k$ 帧放在第 $k$ 天，而 58 个存档帧的间隔实际为 24、27 或 30\,h。
+因此模拟星座在错误的时刻采样，网络的时间坐标被压缩，$\Delta t_{obs}$ 也在帧序时标上计算。
+修正后的流程把每一帧放在其 UTC 时刻，并对帧间 SSH 做插值后采样（第~\ref{sec:phase2}~节）；各基线、$\kappa$ 和本海区网格搜索参考均重新调参。
+选定的因子在 min 规则下由 \nIdxKappaMin{} 变为 \nKappaMin{}，在 geo 规则下由 \nIdxKappaGeo{} 变为 \nKappaGeo{}。
+表~\ref{tab:clock} 比较了两种时标下的全部方法；时标的改变同时改变了输入量和时间，因此两列之差不能只归因于时间。
+\begin{table}[h]
+  \caption{存档帧序时标与修正后 UTC 时标下各 HYCOM 方法的 NRMSE（网络为三个种子的平均）。}
+  \label{tab:clock}
+  \centering\scriptsize
+  \setlength{\tabcolsep}{3pt}
+  \begin{tabular}{lcccccc}
+    \tophline
+    & \multicolumn{2}{c}{16$^\circ$N} & \multicolumn{2}{c}{37$^\circ$N} & \multicolumn{2}{c}{54$^\circ$N} \\
+    方法 & 帧序 & UTC & 帧序 & UTC & 帧序 & UTC \\
+    \middlehline
+    \input{tables/clock.tex}
+  \end{tabular}
+\end{table}
+
+\paragraph{NATL60 时间标签。}
+数据挑战赛的参考场是日平均场，存档评估把它们放在每天 00:00，修正后的评估放在正午。
+采用原标签时，FF、PG-FF-$\kappa$ 和 PG-FF-geo-$\kappa$ 的 $\mu$(RMSE) 分别为 \nZeroNatMuFF{}、\nZeroNatMuPgk{} 和 \nZeroNatMuPga{}（均使用帧序时标下的调参），对应的修正值见表~\ref{tab:natl60}。
+
+\paragraph{glider 运动学。}
+存档运行中，随机策略从未截断的高斯分布抽取航向，并在区域边缘处掉头，因此其 4230 次测试转向中有 290 次超过约束其他策略的 $45^\circ$ 上限（其中 69 次为掉头），90 条测试路径中有 87 条至少一次违反该上限；其他策略搜索的航向集合也各不相同。
+修正后的规划器让所有策略共用同一个可行航向集合（第~\ref{sec:agent}~节）。
+在存档运行中，最终人机策略在三个测试时段相对随机路径的得分为 \nArchGlRelHaTwoTestDCB、\nArchGlRelHaTwoTestDFC{} 和 \nArchGlRelHaTwoTestDDDF\%，修正值见图~\ref{fig:glider}。
+
+\paragraph{各向异性有限差分。}
+验证器在计算拉普拉斯项和 Okubo--Weiss 参数时对两个方向都使用了 $x$ 方向的格距。
+HYCOM 网格各向同性，不受影响；但在 NATL60 网格上（$\Delta x=4.38$，$\Delta y=5.56$\,km），这一错误扭曲了 $\rho_\zeta$ 和 glider 规划器使用的 Okubo--Weiss 特征。两者现已按各轴格距计算，并由单元测试在解析场上检验。
+
+\section{HYCOM 与 glider 实验的补充图}
+\label{app:figs}
+\begin{figure*}[p]
+  \centering
+  \includegraphics[width=\textwidth]{generated-zh/fig2_transfer.pdf}
+  \caption{UTC 时标下的 HYCOM，各海区评分窗口中的一天。
+  第 1--3 列：真值（叠加 $\pm5$ 天内的轨道）、在 37$^\circ$N 海区调参的 FF 以及 PG-FF-$\kappa$ 的 SSH 异常。
+  第 4--5 列：真值与 PG-FF-$\kappa$ 的 SSH 拉普拉斯项（$\propto$ 相对涡度），色标相同。
+  第 6 列：各方法误差谱的噪信比；虚线为 NSR\,=\,0.5（定义 $\lambda_x$），点线为 $2\pi R_d$。}
+  \label{fig:transfer}
+\end{figure*}
+\begin{figure}[t]
+  \centering
+  \includegraphics[width=0.62\textwidth]{generated-zh/fig3_ablation.pdf}
+  \caption{UTC 时标下 PG-FF-$\kappa$ 的消融与反事实：去掉或替换规则中某一要素时，各 HYCOM 海区 NRMSE 与 $\lambda_x$ 的相对变化（正值表示变差）。
+  “固定为 37$^\circ$N 值”把某个物理输入换成其 37$^\circ$N 取值（37$^\circ$N 海区本身无此项）；最后一行为置换入每个海区的两种 $R_d$ 中较差的一种（全部六种见第~\ref{sec:res-ablation}~节）。
+  加入拉普拉斯惩罚时 $\lambda_x$ 达到海区尺寸，因此其数值只是下界。
+  色标在 $\pm30\%$ 处饱和。}
+  \label{fig:ablation}
+\end{figure}
+\begin{figure*}[t]
+  \centering
+  \includegraphics[width=\textwidth]{generated-zh/fig_kappa.pdf}
+  \caption{UTC 时标下标定规则对 $\kappa$ 的敏感性：各海区 min（方块）与 geo（菱形）的 NRMSE（三个种子的均值 $\pm$ 标准差）随 $\kappa$ 的变化。
+  实心符号：在 37$^\circ$N 海区由单种子标定选出的 $\kappa$；虚线：FF 本海区网格搜索参考；点线：在 37$^\circ$N 调参的 FF（二者在 16 与 37$^\circ$N 重合）。}
+  \label{fig:kappa}
+\end{figure*}
+\begin{figure*}[t]
+  \centering
+  \includegraphics[width=\textwidth]{generated-zh/fig_policy.pdf}
+  \caption{采样策略的构成，以第一个测试时段为例。
+  (a) 部署时 PG-FF-$\kappa$ 的集合平均场；(b) 其梯度模和 (c) Okubo--Weiss 参数的应变主导部分 $W^+=\max(W,0)$，二者都缩放到 $[0,1]$；(d) 最终人+智能体奖励对二者的组合；(e) 据此规划的三条 15 天 glider 路径（圆点为起点）；(f) 用于评分的盲区（红色），即到部署期间卫星轨道的距离超过其中位数两倍的区域。
+  (g--k) 第一个开发时段上逐轮开发的奖励图与路径，标题为存档运动学下各轮的平均开发收益（仅智能体组无法使用 $W$ 或 $R_d$，其 v0 轮未画出）；右栏列出存档运动学下的参照收益，以及修正运动学下最终轮的测试收益（均为相对仅卫星分析的降幅）。}
+  \label{fig:policy}
+\end{figure*}
+
+\section{计划中的验收标准}
+\label{app:criteria}
+表~\ref{tab:criteria} 将项目计划在任何实验之前确定的合格线与修正协议下的结果对照列出。
+\begin{table*}[t]
+  \caption{项目计划的合格线与结果。}
+  \label{tab:criteria}
+  \centering\scriptsize
+  \begin{tabular}{p{0.40\textwidth}p{0.54\textwidth}}
+    \tophline
+    计划中的合格线 & 结果 \\
+    \middlehline
+    阶段 1：四个 $R_d$ 间 $\alpha^\star=\sigma^\star R_d$ 的 CV 低于 20\% & 在物理受限分支上满足（\nCvAlpha\%），在全部曲线上不满足（\nCvAlphaAll\%） \\
+    阶段 2--3：规则的 $\lambda_x$ 比迁移的固定带宽 INR 细至少 10--15\% & 未满足：在 54$^\circ$N，$\lambda_x=\nLxHighPga$（geo）和 \nLxHighPgk\,km（min），迁移 FF 为 \nLxHighFF\,km；NATL60 上为 \nNatLxPga$^\circ$（geo）对 \nNatLxFF$^\circ$ \\
+    阶段 2--3：小尺度伪影功率比高带宽 INR 低至少 3\,dB；涡度相关高于所有固定带宽基线 & 相对未标定规则满足（54$^\circ$N 处 OS 为 \nOsHighPgk{} 对 \nOsHighPg\,dB）；涡度相关在每个海区都以 SIREN 最高（\nVcLowSiren、\nVcMidSiren、\nVcHighSiren），而非规则 \\
+    阶段 4：至少一次 $R_d$ 置换使重构按预期方向变差 & 勉强满足：只在物理受限的 16$^\circ$N 海区（NRMSE 变化 \nAbNrSwapMidLow\% 和 \nAbNrSwapHighLow\%） \\
+    阶段 4：剪除收益低于 3\% 的模块 & 已执行：去掉幂律频率密度和拉普拉斯惩罚 \\
+    阶段 3：人机 glider 策略的盲区 RMSE 比随机采样低至少 15\%，并保留可审计的 JSON 轨迹 & 未满足（\nGlRelHaTwoTest\%）；轨迹保存在 \texttt{logs/human\_agent\_trace.jsonl} \\
+    \bottomhline
+  \end{tabular}
+\end{table*}

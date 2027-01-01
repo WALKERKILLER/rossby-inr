@@ -1,9 +1,13 @@
 \conclusions
 \label{sec:conclusions}
-The bandwidth of a Fourier-feature INR for SSH mapping need not be searched region by region: it is set by the ocean and, at least as much, by how the ocean is sampled.
-(i) In QG turbulence the optimal spatial bandwidth follows $\sigma^\star=C/\sqrt{R_d\Delta_{obs}}$ with a nearly universal constant; neither scale alone predicts it, and held-out flows reject a sharp switch between a physics-limited and a sampling-limited regime (RQ1, RQ2).
-(ii) In space--time mapping with nadir altimetry the revisit interval is the binding scale; with one constant calibrated per observing system, the rule transfers across latitude and matches per-box tuning with the truth in the boxes it was not calibrated on, while $R_d$ adds a smaller, correctly signed effect (RQ3).
-(iii) The mechanism is generic: frequencies that the sampling cannot constrain are free parameters of the fit, not information.
-(iv) With the right bandwidth a plain Fourier-feature network approaches DUACS in RMSE score but not in resolved scale, and remains below learned and dynamical methods (RQ3).
-(v) A verifier-grounded human--agent loop for glider sampling over-fitted its development episodes; at a three-glider budget no strategy beat random sampling on held-out episodes (RQ4).
-These results suggest treating the observing system, and not only the dynamics, as the prior for the scales that a neural map may contain; wide-swath altimetry offers a direct test.
+We asked what sets the bandwidth of a Fourier-feature INR for SSH mapping and tested two rules that compute it from the deformation radius and the observation sampling.
+
+(i) In single QG snapshots the optimum depends on both lengths, and the transition between them is gradual. The geometric-mean law avoids the large misses of the min envelope written in the plan, but direct fits with shared seeds show no uniform winner, and one snapshot per configuration with two selection radii does not establish a universal constant (RQ1, RQ2).
+
+(ii) In space--time mapping of a reanalysis with a simulated nadir constellation, the snapshot constants fail for both rules. After one factor is calibrated in one box, both rules come within a few per cent of a region-specific reference in the other boxes, but so does a bandwidth tuned in the calibration box. Neither $R_d$ nor the revisit cap changes the error by more than a few per cent, and SIREN is better than every Fourier-feature variant. This test cannot discriminate between bandwidth rules, because the error hardly depends on the bandwidth below an upper bound (RQ3).
+
+(iii) On the 2020a data challenge the calibrated geometric-mean law scores close to the tuned Fourier-feature network in our local implementation, the calibrated min envelope is too smooth in time, and no map reaches the resolution of DUACS (RQ3).
+
+(iv) Gradient-guided glider paths beat random ones by a few per cent of the blind-zone error, an order of magnitude below the 15\% target, and neither the agent nor the written human priors improved on a gradient heuristic (RQ4).
+
+The physical rules are thus useful mainly as a guard against bandwidths that are far too large, and they do not remove the need to calibrate for each observing system. Whether $R_d$ adds information beyond the sampling should be tested where the error has a clear minimum in the bandwidth, such as wide-swath sampling, and with flow families that vary $L_E/R_d$ independently of $R_d$.

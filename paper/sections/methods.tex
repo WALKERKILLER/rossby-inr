@@ -1,62 +1,79 @@
 \section{Methods}
 \label{sec:methods}
 
-\begin{figure*}[t]
-  \centering
-  \includegraphics[width=\textwidth]{../figures/drawio/method.pdf}
-  \caption{Overview of the method; every thumbnail is drawn from the data of this study. (a) Phase~1: optimal bandwidths $\sigma^\ast$ are located by sweeps over two-layer QG turbulence with different $R_d$ and sampling, a scaling law is fitted, and its constants are frozen after a held-out QG family has selected its form. (b) Inputs available before any truth is seen: the deformation radius from an atlas (red boxes: HYCOM test regions), the observation spacing and revisit interval of the altimeter tracks, and the eddy velocity from along-track SSH slopes. (c) They set the spatial and temporal widths of the Gaussian frequency density $p(\mathbf B)$ of a Fourier-feature INR (Eq.~\ref{eq:rule}); velocities and vorticity follow by automatic differentiation. (d) A deterministic verifier scores every map; its JSON output drives a loop in which written physical priors and a coding agent (here Claude Code; any coding agent can fill this role) design glider paths under a fixed budget, after which the new samples are added and the analysis is re-scored.}
-  \label{fig:method}
-\end{figure*}
+The workflow has four phases (overview in Appendix Fig.~\ref{fig:method}): bandwidth sweeps on quasi-geostrophic (QG) snapshots, transfer to space--time mapping of a reanalysis, a community benchmark with a glider sampling experiment, and counterfactuals.
 
-Figure~\ref{fig:method} summarises the four phases of the study.
-
-\subsection{Network and training}
+\subsection{Network, bandwidth and units}
 All INRs share one backbone: Fourier features with $m=128$ frequencies, followed by a four-layer MLP of width 256 with SiLU activations (about $2\times10^5$ parameters), trained with Adam (learning rate $10^{-3}$, cosine decay) on the mean-squared misfit to the standardised observations.
-Coordinates are used in physical units (km, days) and only centred, so a bandwidth expressed in cycles\,km$^{-1}$ means the same thing in every domain.
-We compare three encodings: Gaussian Fourier features (FF, $\mathbf B\sim\mathcal N(0,\mathrm{diag}(\sigma_x^2,\sigma_x^2,\sigma_t^2))$), a power-law radial frequency density $p(k)\propto k^{-3}$ truncated at $2\sigma_x$, and SIREN, whose first-layer input scale plays the role of $\sigma$.
-Ensembles of independent networks (different $\sigma$ or seeds) are trained in one batched pass, which makes bandwidth sweeps cheap.
-PG-FF (physics-guided FF) is the same FF network with its bandwidth computed from Eq.~(\ref{eq:rule}) instead of searched; nothing else differs.
+Coordinates are used in physical units (km, days) and only centred.
+Gaussian Fourier features (FF) draw $\mathbf B\sim\mathcal N(0,\mathrm{diag}(\sigma_x^2,\sigma_x^2,\sigma_t^2))$ and encode $\gamma(\mathbf v)=[\cos2\pi\mathbf B\mathbf v,\sin2\pi\mathbf B\mathbf v]$, so $\sigma_x$ (cycles\,km$^{-1}$) and $\sigma_t$ (cycles\,day$^{-1}$) are the standard deviations of a frequency density.
+A bandwidth is therefore not a resolved wavelength: the expected kernel of Gaussian features decays as $\exp(-2\pi^2\sigma^2r^2)$ without a hard cut-off, $1/\sigma$ is only an order-of-magnitude length, and the effective resolution $\lambda_x$ defined below is a property of the map, not of the encoding.
+We also use a power-law radial density $p(k)\propto k^{-3}$ truncated at $2\sigma_x$, and SIREN \citep{sitzmann2020siren}, whose first-layer input scale is normalised to play the role of $\sigma$ (Appendix~\ref{app:impl}).
+Independent networks (different $\sigma$ or seeds) are trained as one batched ensemble.
 
-\subsection{Physical inputs to the bandwidth rule}
+\subsection{Two bandwidth rules}
 \label{sec:inputs}
-$R_d$ is the median of the Chelton et al. (\citeyear{chelton1998rossby}) first-baroclinic atlas over the domain; the surface-mode radius of \citet{lacasce2020surface} is used as an ablation.
-The observation spacing is $\Delta_{obs}=2\,\overline{d}$, where $\overline d$ is the mean distance from a map node to the nearest observation within a $\pm5$-day window; for parallel tracks of spacing $S$ this is a Nyquist-like interval.
-$U_{rms}=\sqrt2\,\mathrm{rms}(g f^{-1}\Delta\eta/\Delta s)$ uses same-day along-track pairs 20--40\,km apart, and $c_R=\beta_{cor}R_d^2$.
-The temporal rule is a dispersion relation: a feature of wavenumber $k$ advected at $U$ or propagating at $c_R$ decorrelates at frequency $\omega\approx k\sqrt{U^2+c_R^2}$ (Taylor's frozen-field hypothesis; \citealp{taylor1938spectrum}).
-By symmetry with space, the temporal bandwidth is capped by the revisit interval $\Delta t_{obs}$, defined as twice the mean time from a (node, day) pair to the nearest observation within $\Delta_{obs}/2$; the same $\beta$ is used, so no constant is added.
-This cap was not in the written plan; it was added after the dispersion-only rule failed on the 37$^\circ$N tuning box, as recorded in the decision trace.
-None of these quantities uses the truth.
+Both rules compute $(\sigma_x,\sigma_t)$ from quantities available before any truth is seen.
+The \emph{min envelope}, written in the project plan before any experiment, is
+\begin{align}
+  \sigma_x&=\kappa\min\!\left(\frac{\alpha}{R_d},\ \frac{\beta}{\Delta_{obs}}\right), &
+  \sigma_t&=\min\!\left(\sigma_xU_{\rm eff},\ \frac{\kappa\beta}{\Delta t_{obs}}\right),\label{eq:rule}
+\end{align}
+and the \emph{geometric-mean law}, proposed after the first QG sweeps (Sect.~\ref{sec:res-qg}), is
+\begin{align}
+  \sigma_x&=\frac{\kappa C}{\sqrt{R_d\,\Delta_{obs}}}, &
+  \sigma_t&=\frac{\kappa C}{\sqrt{(R_d/U_{\rm eff})\,\Delta t_{obs}}}.\label{eq:geo}
+\end{align}
+We call them \emph{min} and \emph{geo}.
+The constants $\alpha,\beta$ and $C$ are fitted once on QG family L and frozen; $\kappa=1$ uses them unchanged (PG-FF and PG-FF-geo), and PG-FF-$\kappa$ and PG-FF-geo-$\kappa$ multiply all constants of their rule by one scalar selected on one HYCOM box (Sect.~\ref{sec:phase2}).
+The temporal form of geo is an analogy, obtained by replacing $R_d$ with the advective time $R_d/U_{\rm eff}$; it was never fitted, because the QG sweeps are spatial.
+The revisit cap on $\sigma_t$ in Eq.~(\ref{eq:rule}) was not in the plan: the plan had only the dispersion term $\sigma_xU_{\rm eff}$, and the cap was added after that rule failed on the 37$^\circ$N tuning box (decision trace).
+Once the cap is active, $U_{\rm eff}$ no longer affects $\sigma_t$.
+
+\paragraph{Inputs}
+$R_d$ is the median of the first-baroclinic atlas of \citet{chelton1998rossby} over the domain; the surface-mode radius of \citet{lacasce2020surface} is an ablation.
+The observation spacing is $\Delta_{obs}=2\overline d$, where $\overline d$ is the mean distance from a map node to the nearest observation within $\pm5$ days (averaged over every fourth scored frame); for parallel tracks of spacing $S$, $\overline d=S/4$ and $\Delta_{obs}=S/2$.
+The revisit interval $\Delta t_{obs}$ is twice the mean time from a (node, time) pair to the nearest observation within $\Delta_{obs}/2$, pairs without such an observation being skipped; it is not the repeat period of a satellite.
+$U_{\rm eff}=\sqrt{U_{rms}^2+c_R^2}$, where $U_{rms}=\sqrt2\,\mathrm{rms}(gf^{-1}\Delta\eta/\Delta s)$ uses same-day observation pairs 20--40\,km apart (mostly neighbours on one track, but pairs are not restricted to one track) and $c_R=\beta_{cor}R_d^2$ is the long-Rossby-wave speed \citep{chelton2011global}; the dispersion term follows Taylor's frozen-field approximation \citep{taylor1938spectrum}.
+None of these quantities uses the truth; in the glider experiment they use only observations made before deployment (Sect.~\ref{sec:agent}).
 
 \subsection{Deterministic verifier}
-Every reconstruction is scored by the same function, which returns a JSON package: normalised RMSE (NRMSE, RMSE divided by the truth standard deviation); the effective resolution $\lambda_x$, i.e. the wavelength at which the noise-to-signal ratio of isotropic spectra $\mathrm{PSD}(\hat\eta-\eta)/\mathrm{PSD}(\eta)$ reaches 0.5 \citep{ballarotta2019resolutions}; the correlation of relative vorticity $\zeta=gf^{-1}\nabla^2\eta$; the power excess above the observation Nyquist wavenumber (``high-$k$ overshoot'', dB); the ratio of RMSE far from and near observations (blind-zone ratio); and the three largest error patches labelled by Okubo--Weiss regime ($W=s_n^2+s_s^2-\zeta^2$; \citealp{okubo1970horizontal,weiss1991dynamics}).
-On the NATL60 benchmark we additionally compute the data-challenge scores $\mu$(RMSE)$=1-\mathrm{RMSE}/\mathrm{RMS}$ and the resolved scales $\lambda_x$ (degrees) and $\lambda_t$ (days) from $(t,\mathrm{lon})$ spectra \citep{datachallenge2020a}.
+Every reconstruction is scored by one function that returns a JSON package: normalised RMSE (NRMSE, RMSE divided by the truth standard deviation; lower is better); the effective resolution $\lambda_x$, the wavelength (km) at which the noise-to-signal ratio of isotropic spectra $\mathrm{PSD}(\hat\eta-\eta)/\mathrm{PSD}(\eta)$ reaches 0.5 \citep{ballarotta2019resolutions} (larger is coarser); the correlation $\rho_\zeta$ of $\nabla^2\eta\propto$ relative vorticity; the power excess (dB) of the map over the truth above the observation Nyquist wavenumber (OS; 0\,dB means no excess, negative values mean missing small-scale power); the ratio of RMSE far from and near observations; and the three largest error patches labelled by Okubo--Weiss regime ($W=s_n^2+s_s^2-\zeta^2$; \citealp{okubo1970horizontal,weiss1991dynamics}).
+Derivatives of scored maps are finite differences that use the grid spacing of each axis.
+On the NATL60 benchmark we additionally compute, with our own implementation, $\mu$(RMSE)$=1-\mathrm{RMSE}/\mathrm{RMS}$ (daily values averaged; higher is better) and the smallest resolved wavelengths $\lambda_x$ (degrees) and $\lambda_t$ (days) at which the spectral score $1-\mathrm{PSD(err)/PSD(ref)}$ of $(t,\mathrm{lon})$ spectra reaches 0.5 \citep{datachallenge2020a}.
 
 \subsection{Experiments}
-\paragraph{Phase 1: QG laboratory (RQ1, RQ2).}
-We integrate a two-layer QG model on a doubly periodic $\beta$-plane (2000\,km, $512^2$, layer-depth ratio 0.5, linear bottom drag $5.8\times10^{-7}$\,s$^{-1}$) with the same equations, filter and third-order Adams--Bashforth scheme as pyqg \citep{pyqg}; our PyTorch implementation reproduces the analytical baroclinic growth rate within 3\% and conserves energy to $10^{-4}$ in the inviscid limit (unit tests).
-Four cases pair $R_d=\{40,25,15,10\}$\,km with $f_0,\beta$ at latitudes $\{25,35,45,55\}^\circ$\,N.
-Because eddy scale in baroclinic turbulence grows with the criticality $\xi=F_2\Delta U/\beta$ \citep{held1996scaling,thompson2006scaling}, we let $\xi$ rise poleward ($1.5,2.5,4,6$; family L), mimicking the observation that high-latitude eddies are several $R_d$ wide \citep{chelton2011global}.
-A control family S ($R_d=40$ and 15\,km) keeps $\xi=3$ and $r_{ek}R_d/U$ fixed, so that its dynamics differ from family L in eddy energy and $L_E/R_d$; it is never used for fitting.
-After a 5-year (L) or 3-year (S) spin-up, SSH snapshots 30 days apart are split into independent $1000\times1000$\,km windows ($\Delta x=3.9$\,km).
-Each window is observed with random points (0.5--10\%, Argo-like, plus a laboratory-only 25\%) or crossing tracks (25--200\,km spacing), and 14 FF networks spanning $\sigma\in[3\times10^{-4},0.06]$\,cycles\,km$^{-1}$ are fitted jointly as one batched ensemble (1000 Adam iterations).
-The optimum $\sigma^\star$ is located by parabolic interpolation in $\log\sigma$.
-Candidate laws are fitted on family L and judged by their \emph{regret}, the relative NRMSE excess when using the predicted instead of the oracle $\sigma^\star$, on family L and on the held-out family S.
+\paragraph{Phase 1: QG laboratory (RQ1, RQ2)}
+We integrate a two-layer QG model on a doubly periodic $\beta$-plane (2000\,km, $512^2$, layer-depth ratio 0.5, linear bottom drag $5.8\times10^{-7}$\,s$^{-1}$) with the equations, filter and time stepping of pyqg \citep{pyqg} (Appendix~\ref{app:qg}).
+Family L pairs $R_d=\{40,25,15,10\}$\,km with $f_0,\beta$ at $\{25,35,45,55\}^\circ$N and a criticality $\xi=F_2\Delta U/\beta$ that rises poleward ($1.5,2.5,4,6$), mimicking larger eddies at high latitude \citep{held1996scaling,thompson2006scaling,chelton2011global}; radius, latitude and criticality therefore change together, and $L_E/R_d$ spans only \nLErdMin--\nLErdMax.
+Family S ($R_d=40$ and 15\,km) keeps $\xi=3$ and $r_{ek}R_d/U$ fixed and is used only to choose between rule forms.
+One SSH snapshot per case is split into four non-overlapping $1000\times1000$\,km quadrants ($\Delta x=3.9$\,km), which share the same flow and are not independent oceans.
+Each quadrant is observed with random points (0.5--10\%, plus a laboratory-only 25\%) or crossing tracks (25--200\,km spacing); family S uses random 1, 5 and 25\% and tracks 25 and 100\,km apart.
+Fourteen FF networks with $\sigma\in[3\times10^{-4},0.06]$\,cycles\,km$^{-1}$ are fitted as one ensemble (1000 iterations), the network with bandwidth index $k$ using seed $k$.
+The optimum $\sigma^\star$ is located by parabolic interpolation in $\log\sigma$; curves whose minimum lies on the grid edge are excluded, leaving \nNcasesL{} family-L curves.
+A rule is scored by its \emph{regret}: the NRMSE interpolated linearly in $\log\sigma$ at the predicted bandwidth, divided by the grid minimum of the same curve, minus one.
+Because seed and bandwidth change together along a curve, we refitted four cases with three seeds shared by all bandwidths and fitted the two predicted bandwidths directly with the same seeds (Sect.~\ref{sec:res-qg}).
 
-\paragraph{Phase 2: transfer across latitude (RQ3).}
-We take daily SSH for 1 January--28 February 2015 from the HYCOM/NCODA 1/12$^\circ$ global reanalysis \citep{hycom2015} in three $1000\times1000$\,km boxes: subtropical Pacific (16$^\circ$N, 140$^\circ$W), Gulf Stream extension (37$^\circ$N, 55$^\circ$W) and Iceland Basin (54$^\circ$N, 30$^\circ$W), regridded to 8\,km.
-A three-satellite constellation with Jason-2, Sentinel-3A and SARAL ground-track geometry (cross-track spacing $S_{eq}\cos\phi$, repeat cycles of 10, 27 and 35 days) is simulated without noise.
-Every baseline (OI with Gaussian space--time covariance, FF, SIREN) may tune its hyper-parameters with oracle access to the truth of the Gulf Stream box only; the tuned values are then applied to the other two boxes, which is how a fixed configuration is used in practice.
-PG-FF never sees any truth.
-Because the constants of Eq.~(\ref{eq:rule}) come from static snapshots, we also report PG-FF-$\kappa$, in which all constants are multiplied by a single factor $\kappa$ selected on the Gulf Stream box with the same oracle access as the baselines; the physical inputs of the other boxes are then used unchanged.
-PG-FF-$\kappa$ thus tunes one scalar, each baseline two.
-As an upper bound that no deployed system has, FF is also tuned separately in every box with that box's own truth (\emph{own-box oracle}): a $7\times5$ grid of $\sigma_x\in[2\times10^{-4},2\times10^{-3}]$\,cycles\,km$^{-1}$ and $\sigma_t\in[0.001,0.03]$\,cycles\,day$^{-1}$ is searched with one seed, and the best configuration is refitted with three seeds.
-Metrics are averaged over the central 40 days and over three seeds.
+\paragraph{Phase 2: transfer across latitude (RQ3)}
+\label{sec:phase2}
+We take SSH from the HYCOM/NCODA 1/12$^\circ$ reanalysis \citep{hycom2015} for 1 January--28 February 2015 in three $1000\times1000$\,km boxes: subtropical Pacific (16$^\circ$N, 140$^\circ$W), Gulf Stream extension (37$^\circ$N, 55$^\circ$W) and Iceland Basin (54$^\circ$N, 30$^\circ$W), regridded to 8\,km.
+The 58 archived frames are not equally spaced (46 steps of 24\,h, 8 of 27\,h and 3 of 30\,h); every frame is placed at its UTC time.
+A three-satellite constellation with Jason-2, Sentinel-3A and SARAL ground-track geometry is simulated without noise; it passes once per day and samples SSH interpolated linearly in time between the two neighbouring frames, never extrapolated.
+Forty frames from 11 January 03\,UTC to 20 February 03\,UTC are scored.
+Every baseline may tune its hyper-parameters with access to the truth of the Gulf Stream box only, and the tuned values are applied unchanged to the other boxes: FF and SIREN on a $9\times6$ grid ($\sigma_x\in[2\times10^{-4},2\times10^{-2}]$\,cycles\,km$^{-1}$, log-spaced; $\sigma_t\in\{0.001,0.002,0.004,0.01,0.03,0.1\}$\,cycles\,day$^{-1}$), and OI on $L_x\in\{50,75,100,150,200,300\}$\,km $\times$ $L_t\in\{5,10,20\}$ days, each with one seed.
+The same box selects $\kappa$ for each rule from 13 log-spaced values in $[0.05,0.8]$, so a calibrated rule tunes one scalar and each baseline two.
+As a reference that no deployed system has, FF is also tuned in every box on that box's own truth, with the same grid and seed, and the selected configuration is refitted with three seeds (\emph{region-specific grid-search reference}).
+It is an approximate empirical reference, not an upper bound: a rule can come out slightly below it.
+Networks are scored as the mean over three seeds of the mean over the 40 scored frames; $\pm$ values are seed standard deviations and describe optimisation noise, not uncertainty across regions.
+An earlier version of this study treated frame $k$ as day $k$; Appendix~\ref{app:protocol} compares the two clocks.
 
-\paragraph{Phase 3: benchmark and glider OSSE (RQ3, RQ4).}
-We use the 2020a SSH-mapping data challenge \citep{datachallenge2020a}: NATL60 SSH \citep{ajayi2020spatial} in the Gulf Stream region (33--43$^\circ$N, 65--55$^\circ$W) sampled by four nadir altimeters with instrument noise, evaluated on daily 1/20$^\circ$ maps from 22 October to 2 December 2012.
-On the same data, three gliders (0.3\,m\,s$^{-1}$, 15 days, one SSH sample every 4\,km with 1\,cm noise) are added.
-All sampling strategies share one greedy look-ahead path planner and differ only in the reward map it receives (Sect.~\ref{sec:agent}).
-Strategies are developed on four episodes starting on 1 February, April, June and August 2013 and evaluated once on three held-out episodes starting on 22 October 2012 (the start of the challenge window), 22 November 2012 and 1 September 2013.
+\paragraph{Phase 3: benchmark and glider OSSE (RQ3, RQ4)}
+We use the 2020a SSH-mapping data challenge \citep{datachallenge2020a}: NATL60 SSH \citep{ajayi2020spatial} in the Gulf Stream region (33--43$^\circ$N, 65--55$^\circ$W) sampled by four nadir altimeters with noise, evaluated on daily maps from 22 October to 2 December 2012.
+The reference maps are daily means; we place each at noon of its day, where the archived protocol placed it at 00:00 (Appendix~\ref{app:protocol}), and keep the dates and the along-track observation cut-off unchanged.
+OI uses 12\,381 along-track super-observations (three-point averages) and the networks all 36\,402 observations.
+Our scores are not official leaderboard entries; leaderboard values are quoted from the challenge repository (README at commit 743d16e) and compared only in magnitude.
+On the same data three gliders (0.3\,m\,s$^{-1}$, 15 days, one SSH sample every 4\,km with 1\,cm noise) are added; the strategies, the planner and the score are described in Sect.~\ref{sec:agent}.
+Strategies were developed on four episodes starting on 1 February, April, June and August 2013 and evaluated on three held-out episodes starting on 22 October 2012, 22 November 2012 and 1 September 2013.
 
-\paragraph{Phase 4: counterfactuals.}
-The $R_d$ of each HYCOM box is swapped for that of the others while everything else is kept; if the gain comes from the physical scale, performance must degrade in the direction predicted by Eq.~(\ref{eq:rule}).
+\paragraph{Phase 4: counterfactuals}
+The $R_d$ of each HYCOM box is replaced by that of each other box (six directed swaps) while every other input is kept; if a rule draws on $R_d$, performance should degrade in the direction it predicts.

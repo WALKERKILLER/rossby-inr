@@ -1,0 +1,246 @@
+{
+  "version": 1,
+  "repoSeedVersion": "0.6.5",
+  "lastSyncCommit": "559b84dec5c7c495df274820b4b2e6c611d304b3",
+  "config": {
+    "license": "unspecified",
+    "branchConvention": "main",
+    "monorepo": false
+  },
+  "governance": {
+    "paths": {
+      "architecture": "docs/architecture.md",
+      "testing": "docs/testing.md",
+      "decisions": "docs/decisions",
+      "specs": "docs/specs",
+      "postmortems": "docs/postmortems"
+    },
+    "externalSources": {}
+  },
+  "capabilities": {
+    "version": 1,
+    "items": {
+      "baseline": {
+        "state": "enabled"
+      },
+      "spec": {
+        "state": "enabled",
+        "mode": "repo"
+      },
+      "decisions": {
+        "state": "enabled"
+      },
+      "postmortems": {
+        "state": "enabled"
+      },
+      "ci": {
+        "state": "external",
+        "assessmentHash": "2819a6bb7c3926d7e5c96631f109b20d5634e98dc285316e2ca4d8c43b175ed5",
+        "reason": "existing repository mechanism detected during adoption"
+      },
+      "release": {
+        "state": "enabled"
+      }
+    }
+  },
+  "files": [
+    {
+      "path": "AGENTS.md",
+      "sha256": "f2b5340265ad96294d787704c33e35a289e957d23ec6a4cce299029a56eda1c7",
+      "category": "instruction",
+      "capability": "baseline"
+    },
+    {
+      "path": "CLAUDE.md",
+      "sha256": "573138e19d3359c451b7898112a03167e4e7bf356ecd698dc87d933d37de0b96",
+      "category": "instruction",
+      "capability": "baseline"
+    },
+    {
+      "path": "docs/AGENTS.md",
+      "sha256": "134e5a28d1507fac4bca101df9b4b096fbb020431d5b40af8fb63eaccf5785ff",
+      "category": "docs",
+      "capability": "baseline"
+    },
+    {
+      "path": "docs/architecture.md",
+      "sha256": "5b5f362f3b33983dda47a4a9021ffa678f73ec0e5b13a68d32263551473fad3c",
+      "category": "docs",
+      "capability": "baseline"
+    },
+    {
+      "path": "docs/development.md",
+      "sha256": "a35252a0f9c732e85c709bbc74717387a9ec95010c0ab1043dfb5f13a5b40eac",
+      "category": "docs",
+      "capability": "baseline"
+    },
+    {
+      "path": "docs/testing.md",
+      "sha256": "803fbfdbf5b454e8022adc799ab4db64c16314bd4b9dfdf16a4a86c96f9f8ba4",
+      "category": "docs",
+      "capability": "baseline"
+    },
+    {
+      "path": ".agents/skills/repo-review/SKILL.md",
+      "sha256": "1a4f5da3139ee73cc1e4e483cd8c4b738cac503565a13626766501f7b804096f",
+      "category": "skill",
+      "capability": "baseline"
+    },
+    {
+      "path": ".agents/skills/repo-governance/SKILL.md",
+      "sha256": "b3fabb95d7b93c6258b59297ad7245b5b16f9ed16c614be7bb394c97215a846c",
+      "category": "skill",
+      "capability": "baseline"
+    },
+    {
+      "path": "scripts/capabilities.mjs",
+      "sha256": "c0246a219500a108838eff4ca1a4c69e3114426be1dc715ccb80e777e2d64d20",
+      "category": "gate",
+      "capability": "baseline"
+    },
+    {
+      "path": "scripts/governance-config.mjs",
+      "sha256": "37f39619b0aa082d0107d1c8d91144489c89b01f1b31602d40dc0b3f2500138e",
+      "category": "gate",
+      "capability": "baseline"
+    },
+    {
+      "path": "scripts/audit-governance.mjs",
+      "sha256": "8e3bb2c6aa8b66a2d95a5170c9a8c7ea13eec79fc5de71613441ef17212a6e6c",
+      "category": "gate",
+      "capability": "baseline"
+    },
+    {
+      "path": "scripts/run-gates.mjs",
+      "sha256": "7442033b0a7239fa5bdb5afe91cf1018c9549e2b21be8ee6f595f524be84ed4c",
+      "category": "gate",
+      "capability": "baseline"
+    },
+    {
+      "path": "scripts/verify-doc-links.mjs",
+      "sha256": "5502500d5f09a60b2aebcc23a5ffdffd876434b4927863035e612baefc44b653",
+      "category": "gate",
+      "capability": "baseline"
+    },
+    {
+      "path": "scripts/verify-placeholders.mjs",
+      "sha256": "c8cb05ce91cd15864e1c803327be4c1ddb9c7a4c836f73aa311f02a881c3f961",
+      "category": "gate",
+      "capability": "baseline"
+    },
+    {
+      "path": "scripts/verify-manifest.mjs",
+      "sha256": "0be76f51cc1c873296ef49fe04d79b6370fab6f0c9d723fcfb22cb6966aeca68",
+      "category": "gate",
+      "capability": "baseline"
+    },
+    {
+      "path": "scripts/install-hooks.mjs",
+      "sha256": "e8989467995f89f9eb79b31472860a6ccbe583b7d40d20df806c2e7c9038ddaf",
+      "category": "gate",
+      "capability": "baseline"
+    },
+    {
+      "path": "CONTRIBUTING.md",
+      "sha256": "a11b92b8b12f6ab14f630a07bde864943eb0bd6c64fec92da1d9cf89b27af344",
+      "category": "meta",
+      "capability": "baseline"
+    },
+    {
+      "path": ".editorconfig",
+      "sha256": "e3146b348c6eda13df225e5ebcfe1a2b861af1025d2e59016895b33a81fc7a3f",
+      "category": "meta",
+      "capability": "baseline"
+    },
+    {
+      "path": ".gitattributes",
+      "sha256": "5c3b2ff1cf34c6e0a482bdccbef050bd662149fd0084341ad18180e84fcde618",
+      "category": "meta",
+      "capability": "baseline"
+    },
+    {
+      "path": ".repo-seed/update-strategy.md",
+      "sha256": "8bcd9ceef26abd19f68873a8809ef0a0d70754ab7c0f08aa6fbf13aa70337431",
+      "category": "meta",
+      "capability": "baseline"
+    },
+    {
+      "path": ".github/pull_request_template.md",
+      "sha256": "db957c1dbc437eff0ad3b12055db1de199f91f4a6939b3b200762376bf061ab4",
+      "category": "github",
+      "capability": "baseline"
+    },
+    {
+      "path": ".github/ISSUE_TEMPLATE/bug.md",
+      "sha256": "011aaa5301e6fe2db8c2ef70911da79b122c2ca4235105fc917ee3ea8574c43f",
+      "category": "github",
+      "capability": "baseline"
+    },
+    {
+      "path": ".github/ISSUE_TEMPLATE/feature.md",
+      "sha256": "328dc950ab01003d7e41495f37407eb07f6828f9bc5ffe6053590f2a6f7d53eb",
+      "category": "github",
+      "capability": "baseline"
+    },
+    {
+      "path": "docs/specs/README.md",
+      "sha256": "0a51957a4583a7878ae324e8fe647fd2ecea2e41e7573b95bcdbbbf7e3811a65",
+      "category": "docs",
+      "capability": "spec"
+    },
+    {
+      "path": "scripts/verify-specs.mjs",
+      "sha256": "951c7e29af4b0b9b0c5e43aaa9c6b0520f25538c3ce45acdd5cb3e5ba39082c8",
+      "category": "gate",
+      "capability": "spec"
+    },
+    {
+      "path": "docs/decisions/README.md",
+      "sha256": "7fb96d303cef7298869a9993f1e8841921a15a618fbfbab969103facc939652a",
+      "category": "docs",
+      "capability": "decisions"
+    },
+    {
+      "path": ".agents/skills/repo-decisions/SKILL.md",
+      "sha256": "dbf2b80e462d3bf95b83a03824d074050ab87c190840e07ef3a4b773fb7eed7b",
+      "category": "skill",
+      "capability": "decisions"
+    },
+    {
+      "path": "scripts/verify-decisions.mjs",
+      "sha256": "576adf85c3bfaf49224b968d8e067de6d2492eacba7a6ff3acdf5ef3b59db79c",
+      "category": "gate",
+      "capability": "decisions"
+    },
+    {
+      "path": "docs/postmortems/README.md",
+      "sha256": "3e7070dffb8cd29b62d5e5a53fe92ca72f78a081ba45c745ca25abd03284b001",
+      "category": "docs",
+      "capability": "postmortems"
+    },
+    {
+      "path": "scripts/verify-postmortems.mjs",
+      "sha256": "ca7f293805914ada56a9656f1595e5a010ab3c7febdf61b5bf9673b91bbbc7cb",
+      "category": "gate",
+      "capability": "postmortems"
+    },
+    {
+      "path": "docs/release-policy.md",
+      "sha256": "30073d55dd87b59406e2656226d303c0aa8a41eec989c03fc0aec4001a019ba6",
+      "category": "docs",
+      "extension": "release",
+      "capability": "release"
+    },
+    {
+      "path": "scripts/verify-commit-msg.mjs",
+      "sha256": "b855a438719f086abf6d6023d62878b0a3e12dc38865b146730a5c278615df4b",
+      "category": "gate",
+      "extension": "release",
+      "capability": "release"
+    }
+  ],
+  "artifactPolicy": {
+    "version": 1,
+    "legacy": []
+  }
+}

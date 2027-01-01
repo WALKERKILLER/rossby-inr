@@ -1,4 +1,4 @@
-# rossby-inr — Deformation radius and observation sampling set the INR bandwidth for SSH mapping
+# rossby-inr — Choosing Fourier-feature bandwidths for sparse SSH mapping: from QG snapshots to simulated altimetry
 
 **Rossby-radius-constrained Fourier-feature implicit neural representations (INRs) for sparse
 ocean reconstruction, with a verifier-grounded human–agent observation-design loop.**
@@ -11,34 +11,39 @@ version in the CCL 2025 Chinese template is `paper-zh/main.pdf`.
 ## Core idea
 
 The Fourier-feature bandwidth sigma of a coordinate network sets which spatial scales it can
-represent (its NTK bandwidth). Instead of grid-searching sigma per region, we set it from
-physical lengths and times that are known *before* seeing the truth: the first baroclinic
+represent (its NTK bandwidth). We test whether it can be set, instead of grid-searched per
+region, from physical lengths and times that are known *before* seeing the truth: the first baroclinic
 deformation radius `Rd`, the observation spacing `Delta_obs`, the revisit interval `Delta_t_obs`
 and the eddy velocity scale `U_eff = sqrt(U_rms^2 + (beta_c Rd^2)^2)`.
 Two candidate forms are implemented in `src/rossby_inr/bandwidth.py`:
 
 ```
-# pre-registered envelope ("min")
-sigma_x = min(alpha / Rd, beta / Delta_obs)
-sigma_t = min(sigma_x * U_eff, beta / Delta_t_obs)       # dispersion, capped by revisits
-# geometric-mean law ("geo"), selected on held-out QG family S
-sigma_x = C / sqrt(Rd * Delta_obs)
-sigma_t = C / sqrt((Rd / U_eff) * Delta_t_obs)
+# envelope written in the project plan ("min")
+sigma_x = kappa * min(alpha / Rd, beta / Delta_obs)
+sigma_t = min(sigma_x * U_eff, kappa * beta / Delta_t_obs)   # dispersion, capped by revisits
+# geometric-mean law ("geo"), chosen on QG family S (a selection set, not a test set)
+sigma_x = kappa * C / sqrt(Rd * Delta_obs)
+sigma_t = kappa * C / sqrt((Rd / U_eff) * Delta_t_obs)
 ```
 
 The constants are fitted once on idealised quasi-geostrophic (QG) turbulence
-(`results/phase1_constants.json`) and then frozen; PG-FF-kappa additionally rescales all of them by
-one factor kappa chosen on the 37N tuning box with the same oracle access as the baselines.
+(`results/phase1_constants.json`) and then frozen; kappa = 1 keeps them (PG-FF, PG-FF-geo), and
+PG-FF-kappa / PG-FF-geo-kappa rescale all constants of their rule by one factor chosen on the 37N
+box with the same truth access as the tuned baselines.
 
-## Main results (details and caveats in the report)
+## Main results (corrected protocols; details and caveats in the report)
 
 | Question | Outcome |
 |---|---|
-| RQ1 scaling law | Optimal sigma follows both Rd and Delta_obs; geometric-mean constant C* varies by ~4 % (CV) across Rd = 10-40 km; median regret on held-out family S: geo 5 %, min 27 %. |
-| RQ2 double envelope | Present but smooth: the min envelope over-penalises the transition zone. |
-| RQ3 transfer | Zero-tuning PG-FF fails on HYCOM (QG constants are ~3x too high for 10-day revisits). PG-FF-kappa (min), calibrated at 37N only, matches FF tuned on each box's own truth at 16N and 54N (NRMSE 0.363 vs 0.366, 0.472 vs 0.478; 7 % above it in the calibration box) and is best at 54N: NRMSE 0.47 vs 0.52 (FF), lambda_x 244 vs 387 km (-37 %). Ablations attribute most of the gain to the revisit-aware temporal bandwidth sigma_t; Rd swaps cost only 3 %/11 %. |
-| NATL60 benchmark | PG-FF-geo-kappa: mu 0.913, lambda_x 1.70 deg, lambda_t 12.5 d, on par with tuned FF/SIREN, below DUACS/4DVarNet. |
-| RQ4 glider OSSE | Human+agent policies reach +0.6 % blind-zone RMSE reduction vs nadir-only on held-out days (agent-only overfits to -0.1 %); all within random-path spread; the 15 % target is not met. |
+| RQ1/RQ2 QG snapshots | The optimum depends on both Rd and Delta_obs, with a gradual transition. On selection family S the median regret is 5.3 % (geo) vs 26.9 % (min), but seed-paired direct fits show no uniform winner (geo better in 6 of 12). The alpha* collapse criterion (CV < 20 %) holds on the physics-limited branch (15.6 %), not on all curves (45.0 %). |
+| RQ3 HYCOM (UTC clock) | Both rules fail with the QG constants (worst two methods in every box). With kappa calibrated at 37N they come within 0.2-4.2 % NRMSE of the FF region-specific reference at 16N and 54N, but FF tuned at 37N transfers as well (+0.0 %, +2.0 %). Rd swaps and the revisit cap change NRMSE by a few per cent at most; SIREN is best in every box. |
+| RQ3 NATL60 (local metrics, noon labels) | PG-FF-geo-kappa mu 0.896 vs tuned FF 0.900 and SIREN 0.914; PG-FF-kappa 0.877 (lambda_t 23 d); no map reaches the DUACS lambda_x of 1.42 deg reported on the leaderboard. |
+| RQ4 glider OSSE | With shared kinematics, gradient-guided strategies beat 27-28 of 30 random test deployments, by +0.9 to +3.8 % blind-zone RMSE relative to random; the 15 % target is missed, and neither the agent nor the human priors improve on the max-gradient heuristic. |
+
+Archived numbers from the first version (index clock, 00:00 NATL60 labels, unequal glider
+kinematics) are kept in `results/phase2.jsonl`, `results/phase3_natl60.jsonl` and
+`results/phase3_glider.jsonl`; `docs/decisions/0001-corrected-clocks-as-primary-protocol.md`
+records why the corrected protocols are primary.
 
 ## Layout
 
@@ -61,37 +66,71 @@ one factor kappa chosen on the 37N tuning box with the same oracle access as the
 
 ## Reproduce
 
+There are three paths, from cheapest to most expensive. Archived and corrected protocols write to
+separate files (see `docs/decisions/0001-corrected-clocks-as-primary-protocol.md`), so reruns never
+mix them; result files are appended to, so delete a file before regenerating it from scratch.
+
+**1. Typeset only** (no Python, no GPU): the generated tables, figures and
+`paper/generated/numbers.tex` are committed.
+
 ```bash
-uv sync                                                        # Python 3.12, CUDA torch if available
-uv run pytest                                                  # tests
-# Phase 1: QG truth, bandwidth sweeps, scaling law (Fig. 1)
-uv run python scripts/gen_qg.py --family L --nx 512 --L 2e6    # likewise --family S
-FAM=L scripts/queue_phase1.sh 10 15 25 40                      # sweeps (resumable lanes)
-uv run python scripts/analyze_phase1.py                        # constants + scaling figure
-# Phase 2: HYCOM transfer, ablations, counterfactuals
-uv run python scripts/fetch_hycom.py
-for s in tune calibrate transfer ablate counterfactual; do
-  uv run python scripts/phase2_transfer.py --stage $s
-done
-uv run python scripts/phase2_transfer.py --stage oracle --out results/phase2_oracle.jsonl  # own-box upper bound
-uv run python scripts/figures_phase2.py                        # transfer + ablation figures, Table 1
-# Phase 3: NATL60 OSSE benchmark and glider human-agent loop
-uv run python scripts/phase3_natl60.py
-uv run python scripts/phase3_glider.py --arm baselines --seeds 4          # then agent_only /
-uv run python scripts/phase3_glider.py --arm human_agent --version v2 --seeds 4 --episodes test
-uv run python scripts/figures_phase3.py                        # glider figure, NATL60 table
-uv run python scripts/mechanism.py compute mechanism policy      # mechanism + policy figures
-uv run python scripts/make_numbers.py                          # paper/generated/numbers.tex
-uv run python scripts/schematic.py                             # method schematic (draw.io source)
-xvfb-run -a drawio -x -f pdf --crop -o figures/drawio/method.pdf figures/drawio/method.drawio
-make -C paper                                                  # report
-# Chinese report: the same figures with Chinese labels (typeset by XeLaTeX with Noto CJK)
-for s in analyze_phase1.py figures_phase2.py figures_phase3.py "mechanism.py mechanism policy" schematic.py; do
-  FIG_LANG=zh uv run python scripts/$s
-done
-xvfb-run -a drawio -x -f pdf --crop -o figures/drawio/method-zh.pdf figures/drawio/method-zh.drawio
-make -C paper-zh                                               # needs XeLaTeX + ctex
+make -C paper && make -C paper-zh                              # pdflatex / XeLaTeX + ctex
 ```
+
+**2. Regenerate numbers, tables and figures from the committed results** (CPU; needs the raw data
+for the map panels):
+
+```bash
+uv sync && uv run pytest
+uv run python scripts/analyze_phase1.py         # QG constants, S-family regret, Fig. 1
+uv run python scripts/figures_phase2.py         # Table 1, ranking figure, maps, ablations, clock table, kappa
+uv run python scripts/figures_phase3.py         # glider figure, Table 2
+uv run python scripts/mechanism.py mechanism policy
+uv run python scripts/make_numbers.py           # paper/generated/numbers.tex
+for s in analyze_phase1.py figures_phase2.py figures_phase3.py "mechanism.py mechanism policy"; do
+  FIG_LANG=zh uv run python scripts/$s           # Chinese labels -> figures/generated-zh/
+done
+```
+
+**3. Rerun the experiments** (RTX 4060 laptop GPU: about 1 h for Phase 1 per family, 3 h for
+Phase 2 plus 1 h for the kappa sensitivity, 3 h for the glider OSSE):
+
+```bash
+# Phase 1: QG truth and bandwidth sweeps (family S: Rd 15 and 40 km, mask indices 1,3,5,7,9)
+uv run python scripts/gen_qg.py --family L --nx 512 --L 2e6     # likewise --family S
+FAM=L scripts/queue_phase1.sh 10 15 25 40
+FAM=S scripts/queue_phase1.sh 15:1,3,5,7,9 40:1,3,5,7,9
+uv run python scripts/analyze_phase1.py
+uv run python scripts/phase1_seed_paired.py                      # seed-paired check of geo vs min
+# Phase 2: HYCOM on the UTC clock (default) -> results/phase2_utc.jsonl
+uv run python scripts/fetch_hycom.py
+for s in tune calibrate oracle transfer ablate counterfactual kappa_sens; do
+  uv run python scripts/phase2_transfer.py --stage $s --oi-device cpu
+done
+uv run python scripts/mechanism.py compute                       # temporal mechanism fits
+# Phase 3: NATL60 (noon labels) and the glider OSSE (feasible kinematics)
+uv run python scripts/prep_natl60.py
+uv run python scripts/phase3_natl60.py --oi-device cpu           # -> results/phase3_natl60_noon.jsonl
+for split in test dev; do
+  uv run python scripts/phase3_glider.py --arm baselines --episodes $split --random-reps 10
+  uv run python scripts/phase3_glider.py --arm agent_only --version v2 --episodes $split
+  uv run python scripts/phase3_glider.py --arm human_agent --version v2 --episodes $split
+done
+# archived protocols (frozen; their grids are recorded in the result files):
+#   phase2_transfer.py --clock index  -> results/phase2.jsonl (+ results/phase2_oracle.jsonl)
+#   phase3_natl60.py --time-offset 0 --tuned-from results/phase2.jsonl -> results/phase3_natl60.jsonl
+# method schematic (data thumbnails -> draw.io -> PDF with text converted to outlines)
+uv run python scripts/schematic.py && FIG_LANG=zh uv run python scripts/schematic.py
+for f in method method-zh; do
+  xvfb-run -a drawio -x -f pdf --crop -o /tmp/$f.pdf figures/drawio/$f.drawio
+  pdftocairo -pdf /tmp/$f.pdf /tmp/$f.cairo.pdf
+  gs -q -o figures/drawio/$f.pdf -sDEVICE=pdfwrite -dNoOutputFonts /tmp/$f.cairo.pdf
+done
+```
+
+The glider development rounds (`--version v0`, `v1`) were run under the archived protocol and are
+kept in `results/phase3_glider.jsonl`; `docs/validation.md` and the trace record how they were
+chosen.
 
 Every number quoted in the report is generated from `results/` by `scripts/make_numbers.py`;
 the generated figures and tables are committed so that CI can compile the report without GPUs.

@@ -32,6 +32,7 @@ from phase2_transfer import EVAL, load, observe  # noqa: E402
 OUT = Path("figures/drawio/method-zh.drawio" if P.ZH else "figures/drawio/method.drawio")
 ICONS = Path("figures/drawio/icons")
 RES = Path("results")
+GL = RES / "runs_glider" / "feasible-v1-noon"  # corrected glider protocol
 DIV = P.DIVERGING
 SERIF = "Times New Roman,Noto Serif CJK SC" if P.ZH else "Times New Roman"
 t = P.tr
@@ -152,12 +153,14 @@ def thumbs():
     ax.set_axis_off()
     T["rdmap"] = _uri(fig)
     # (b) constellation tracks over the 37N box, coloured by day
-    ssh, xc, meta = load("MID_37N")
-    _, _, masks = observe(ssh, meta)
+    ssh, frame_t, meta = load("MID_37N")
+    _, _, masks, slot_t, frame_t = observe(ssh, frame_t, meta, "utc")
+    xc = (np.arange(ssh.shape[1]) + 0.5) * meta["dx_km"]
     fig, ax = _field(ssh[EVAL][0] - ssh[EVAL][0].mean(), alpha=0.35)
     cm = plt.get_cmap("viridis")
+    first = int(np.searchsorted(slot_t, frame_t[EVAL][0]))
     for d in range(10):
-        yy, xx = np.nonzero(masks[EVAL.start + d])
+        yy, xx = np.nonzero(masks[first + d])
         ax.scatter(xx, yy, s=0.5, color=cm(d / 9), lw=0, rasterized=True)
     ax.set(xlim=(0, len(xc) - 1), ylim=(0, len(xc) - 1))
     T["tracks"] = _uri(fig)
@@ -241,7 +244,7 @@ def thumbs():
     _bare(ax)
     T["nsr"] = _uri(fig, "svg")
     # (d) Okubo-Weiss regimes, blind zone and uncertainty hotspots (glider test day 21)
-    f = np.load(sorted((RES / "runs_glider").glob("features_D21_*_4.npz"))[-1])
+    f = np.load(sorted(GL.glob("features_D21_*.npz"))[-1])
     blind = f["gap"] > 2 * np.median(f["gap"])
     fig, ax = _field(np.clip(f["ow"], -2, 2), clim=2, alpha=0.6)
     ax.imshow(
@@ -263,7 +266,7 @@ def thumbs():
     e = f["eta"] - f["eta"].mean()
     fig, ax = _field(e, alpha=0.55)
     ax.contour(e, levels=10, colors=P.MUTED, linewidths=0.35, alpha=0.7)
-    for p in np.load(RES / "runs_glider" / "paths_D21_human_agent_v2_0.npy", allow_pickle=True):
+    for p in np.load(GL / "paths_D21_human_agent_v2_0.npy", allow_pickle=True):
         p = np.asarray(p, float)
         px, py = p[:, 0] / 4.38 + 100, p[:, 1] / 5.56 + 100
         ax.plot(px, py, color=P.METHOD_COLORS["Human+Agent"], lw=1.8)
@@ -393,7 +396,7 @@ def numbers():
     reg = {m["model"]: m["S_median_regret"] for m in c["models"]}
     rec = [
         json.loads(x)
-        for x in (RES / "phase2.jsonl").read_text().splitlines()
+        for x in (RES / "phase2_utc.jsonl").read_text().splitlines()
         if '"transfer"' in x and "MID_37N" in x
     ]
     v = next(r for r in rec if r["method"].startswith("PG-FF-kappa"))
@@ -468,8 +471,8 @@ def build(T, N):
         170,
         34,
         t(
-            f"one law, all \\(R_d\\): CV of \\(C^\\ast\\) = {N['cv']:.0f}&#8201;%",
-            f"单一定律：\\(C^\\ast\\) 跨 \\(R_d\\) 变异 {N['cv']:.0f}&#8201;%",
+            f"CV of median \\(C^\\ast\\) over \\(R_d\\): {N['cv']:.1f}&#8201;%",
+            f"\\(C^\\ast\\) 各 \\(R_d\\) 中位数的 CV：{N['cv']:.1f}&#8201;%",
         ),
         txt(12.5, P.MUTED, extra="fontStyle=2;"),
     )
@@ -494,8 +497,8 @@ def build(T, N):
         134,
         118,
         t(
-            "<b>Held-out QG</b><br>family S (\\(\\xi=3\\))<br>median regret<br>",
-            "<b>held-out QG</b><br>S 族（\\(\\xi=3\\)）<br>中位 regret<br>",
+            "<b>Selection QG</b><br>family S (\\(\\xi=3\\))<br>median regret<br>",
+            "<b>选型用 QG</b><br>S 族（\\(\\xi=3\\)）<br>中位 regret<br>",
         )
         + f"geo {N['geo']:.0f}&#8201;% &#183; min {N['min']:.0f}&#8201;%<br>"
         + t(
@@ -734,7 +737,7 @@ def build(T, N):
         ny + 188,
         100,
         18,
-        t("by autodiff", "自动微分"),
+        t("finite differences (scoring)", "有限差分（评分）"),
         txt(12.5, P.MUTED, extra="fontStyle=2;"),
     )
     # loss + training
@@ -838,8 +841,9 @@ def build(T, N):
         128,
         74,
         t(
-            "\\(R_d\\)-scale spacing,<br>OW regimes,<br>glider kinematics,<br>approval",
-            "\\(R_d\\) 尺度间距，<br>OW 分区，<br>glider 运动学，<br>审批",
+            "\\(R_d\\)-scaled suppression,<br>OW regimes,<br>glider kinematics,"
+            "<br>written in the plan",
+            "\\(R_d\\) 尺度抑制，<br>OW 分区，<br>glider 运动学，<br>写入计划",
         ),
         txt(12.5, P.MUTED, align="left", valign="top"),
     )

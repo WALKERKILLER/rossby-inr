@@ -1,7 +1,14 @@
 """Phase 3a: external benchmark on the 2020a NATL60 OSSE (4 nadir altimeters, noisy obs).
 
-Baselines reuse hyper-parameters tuned on HYCOM MID_37N (results/phase2.jsonl, stage=tune);
+Baselines reuse hyper-parameters tuned on HYCOM MID_37N (``--tuned-from``, stage=tune);
 PG-FF uses the frozen Phase-1 constants, the Chelton Rd atlas and the observations only.
+
+Time convention: reference map d is the mean of the hourly NATL60 output over UTC day d
+(00:30-23:30), whereas along-track observations carry instantaneous times. The default
+``--time-offset 0.5`` places each daily-mean map at its centre (noon) and scores the network or
+OI prediction queried at that instant; ``--time-offset 0`` reproduces the archived protocol, which
+labelled the daily mean at 00:00. The 42 evaluation dates and the observation cut-off
+(2012-12-03T00Z) are the same in both conventions.
 """
 
 from __future__ import annotations
@@ -33,7 +40,7 @@ from rossby_inr.natl60 import (
 from rossby_inr.rd import load_chelton
 from rossby_inr.verifier import data_challenge_scores
 
-OUT = Path("results/phase3_natl60.jsonl")
+OUT = {0.5: Path("results/phase3_natl60_noon.jsonl"), 0.0: Path("results/phase3_natl60.jsonl")}
 LEADERBOARD = {  # mu(RMSE), lambda_x (deg), lambda_t (days) from the challenge README
     "baseline OI 4 nadirs": (0.83, 2.25, 15.67),
     "DUACS 4 nadirs": (0.92, 1.42, 12.13),
@@ -81,9 +88,9 @@ def superobs(xobs, yobs, k=3, max_jump_km=20.0):
     return xs, np.bincount(grp, y) / n
 
 
-def tuned():
+def tuned(path="results/phase2_utc.jsonl"):
     best = {}
-    for line in Path("results/phase2.jsonl").read_text().splitlines():
+    for line in Path(path).read_text().splitlines():
         r = json.loads(line)
         m = r.get("method") if r.get("stage") in ("tune", "calibrate") else None
         if m and (m not in best or r["nrmse"] < best[m]["nrmse"]):
@@ -91,23 +98,32 @@ def tuned():
     return best
 
 
-def main(iters=3000, seeds=3, only=("oi", "ff", "siren", "pgff", "pgffk"), oi_device=None):
+def main(
+    iters=3000,
+    seeds=3,
+    only=("oi", "ff", "siren", "pgff", "pgffk"),
+    oi_device=None,
+    time_offset=0.5,
+    tuned_from="results/phase2_utc.jsonl",
+):
     ref, day, lon, lat = load_ref()
     ev = (day >= EVAL_DAYS[0]) & (day < EVAL_DAYS[1])
-    days = day[ev]
+    days = day[ev].astype(float) + time_offset
     truth = ref[ev]
     xobs, yobs, _ = load_obs(0, EVAL_DAYS[1])
     grid = eval_coords(lon, lat, days)
     LON, LAT = np.meshgrid(lon, lat)
     gx, gy = to_km(LON, LAT)
-    tb = tuned()
+    tb = tuned(tuned_from)
     rule = {"pgff", "pgffk", "pgffa", "pgffg"} & set(only)
     gxy = np.c_[gx.ravel(), gy.ravel()]
     ph = physics(xobs, yobs, gxy, days) if rule else None
     phk = physics(xobs, yobs, gxy, days, kappa=tb["pgff"]["kappa"]) if rule else None
-    fh = open(OUT, "a")
+    fh = open(OUT[time_offset], "a")
+    tag = "" if time_offset == 0 else "_noon"
 
     def log(rec):
+        rec = {"time_offset_day": time_offset, "tuned_from": tuned_from, **rec}
         fh.write(json.dumps(rec) + "\n")
         fh.flush()
         print(json.dumps(rec), flush=True)
@@ -118,7 +134,7 @@ def main(iters=3000, seeds=3, only=("oi", "ff", "siren", "pgff", "pgffk"), oi_de
         t0 = time.time()
         xs, ys = superobs(xobs, yobs)
         p = gaussian_oi(xs, ys, grid, Lx=t["Lx"], Lt=t["Lt"], noise=0.05, device=oi_device)
-        np.save("results/natl60_oi.npy", p.reshape(shape).astype(np.float32))
+        np.save(f"results/natl60_oi{tag}.npy", p.reshape(shape).astype(np.float32))
         log(
             {
                 "method": "OI (tuned@MID)",
@@ -162,7 +178,9 @@ def main(iters=3000, seeds=3, only=("oi", "ff", "siren", "pgff", "pgffk"), oi_de
         }
         log(rec)
         if name.startswith("PG-FF-kappa"):
-            np.save("results/natl60_pgff_mean.npy", P.mean(0).reshape(shape).astype(np.float32))
+            np.save(
+                f"results/natl60_pgff_mean{tag}.npy", P.mean(0).reshape(shape).astype(np.float32)
+            )
     if "leaderboard" in only:
         for k, (mu, lx, lt) in LEADERBOARD.items():
             log(
@@ -188,5 +206,7 @@ if __name__ == "__main__":
         default=["oi", "ff", "siren", "pgff", "pgffk", "pgffa", "pgffg", "leaderboard"],
     )
     ap.add_argument("--oi-device", default=None)
+    ap.add_argument("--time-offset", type=float, choices=[0.0, 0.5], default=0.5)
+    ap.add_argument("--tuned-from", default="results/phase2_utc.jsonl")
     a = ap.parse_args()
-    main(a.iters, a.seeds, tuple(a.only), a.oi_device)
+    main(a.iters, a.seeds, tuple(a.only), a.oi_device, a.time_offset, a.tuned_from)

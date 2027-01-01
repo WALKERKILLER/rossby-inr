@@ -1,0 +1,27 @@
+{
+  "action": "authorize",
+  "artifact_version": 1,
+  "at": "2026-12-31T08:40:18+00:00",
+  "base": "fc3e05dcc7c4c2e5326a0ad85151c99f8690ca64",
+  "failures": 0,
+  "id": 81,
+  "issues": [
+    "P0-01",
+    "P0-02",
+    "P0-03",
+    "P0-04",
+    "P0-05",
+    "P0-06",
+    "P1-09",
+    "P2-01"
+  ],
+  "note_sha256": "6810bf7f6aa90080aed2f1b28250a571b1ae137c2c3df6ba7c1e8e565abc3204",
+  "previous_event": 80,
+  "role": "auto",
+  "rule_sha256": "3970a58c428a964d86ef77a7a7033072f5a9850360e081f27b63af1b6ff48190",
+  "sha256": null,
+  "spec_sha256": "82e6472235ec3a009cb72b37b644aa9a5b57c3db99e3e2f3bc1b6eaec53a4091",
+  "status": "doing",
+  "task": "D3",
+  "version": null
+}
